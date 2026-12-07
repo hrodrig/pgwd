@@ -20,6 +20,34 @@ kill_pf() {
   [ -n "${PF3_PID:-}" ] && kill "$PF3_PID" 2>/dev/null || true
 }
 
+# Poll Loki until a stream matches query, or fail. Used by the flag path and YAML kube.loki path.
+wait_loki_query() {
+  local port="$1"
+  local query="$2"
+  local label="$3"
+  local result=""
+  local ok=0
+  for wait_secs in 5 5 10 10; do
+    sleep "$wait_secs"
+    echo "  querying Loki (${label}, after ${wait_secs}s wait)..."
+    result=$(curl -sf "http://127.0.0.1:${port}/loki/api/v1/query_range?query=${query}&limit=1" 2>/dev/null || echo "")
+    if [ -n "$result" ] && echo "$result" | grep -q 'pgwd'; then
+      ok=1
+      echo "--- Loki query response (${label}, raw) ---"
+      echo "$result"
+      echo "--- end ---"
+      break
+    fi
+  done
+  if [ "$ok" -ne 1 ]; then
+    echo "--- Loki query response (${label}, raw) ---"
+    echo "$result"
+    echo "--- end ---"
+    echo "ERROR: Could not verify ${label} in Loki after multiple attempts."
+    return 1
+  fi
+}
+
 cleanup_kind() {
   echo "Cleaning up: kind delete cluster --name $CLUSTER_NAME"
   kind delete cluster --name "$CLUSTER_NAME" 2>/dev/null || true
@@ -127,29 +155,44 @@ PGWD_PID=$!
 
 echo "Waiting for pgwd to send notification and Loki to index..."
 # Loki may need extra time to ingest and make the log queryable; poll with backoff.
-LOKI_OK=0
-for wait_secs in 5 5 10 10; do
-  sleep "$wait_secs"
-  echo "  querying Loki (after ${wait_secs}s wait)..."
-  LOKI_RESULT=$(curl -sf "http://127.0.0.1:13100/loki/api/v1/query_range?query=%7Bapp%3D%22pgwd%22%7D&limit=1" 2>/dev/null || echo "")
-  if [ -n "$LOKI_RESULT" ] && echo "$LOKI_RESULT" | grep -q 'pgwd'; then
-    LOKI_OK=1
-    echo "--- Loki query response (raw) ---"
-    echo "$LOKI_RESULT"
-    echo "--- end ---"
-    break
-  fi
-done
-if [ "$LOKI_OK" -ne 1 ]; then
+if ! wait_loki_query 13100 '%7Bapp%3D%22pgwd%22%7D' "flag kube-loki"; then
   kill $PGWD_PID 2>/dev/null || true
-  echo "--- Loki query response (raw) ---"
-  echo "$LOKI_RESULT"
-  echo "--- end ---"
-  echo "ERROR: Could not verify pgwd logs in Loki after multiple attempts."
   exit 1
 fi
 
 kill $PGWD_PID 2>/dev/null || true
 wait $PGWD_PID 2>/dev/null || true
+sleep 2
 
-echo "E2E kube test passed (notification verified in Loki)."
+echo "Running pgwd YAML databases: + kube.loki without kube.postgres..."
+kubectl port-forward -n pgwd-e2e svc/postgres 15432:5432 &
+PF1_PID=$!
+sleep 3
+YAML_LOKI_CONF=$(mktemp)
+cat > "$YAML_LOKI_CONF" << 'YAMLLOKICONF'
+client: pgwd-e2e-yaml-loki
+interval: 60
+kube:
+  loki: pgwd-e2e/svc/loki
+  loki_local_port: 13100
+  loki_remote_port: 3100
+databases:
+  - url: postgres://pgwd:pgwd@localhost:15432/pgwd?sslmode=disable
+    client: pgwd-e2e-yaml-loki
+YAMLLOKICONF
+./pgwd -config "$YAML_LOKI_CONF" -force-notification &
+PGWD_YAML_PID=$!
+
+if ! wait_loki_query 13100 '%7Bclient%3D%22pgwd-e2e-yaml-loki%22%7D' "YAML databases + kube.loki"; then
+  kill $PGWD_YAML_PID 2>/dev/null || true
+  rm -f "$YAML_LOKI_CONF"
+  exit 1
+fi
+
+kill $PGWD_YAML_PID 2>/dev/null || true
+wait $PGWD_YAML_PID 2>/dev/null || true
+rm -f "$YAML_LOKI_CONF"
+kill_pf
+PF1_PID=""
+
+echo "E2E kube test passed (flag kube-loki and YAML databases + kube.loki verified in Loki)."

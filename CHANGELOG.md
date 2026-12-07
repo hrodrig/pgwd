@@ -27,6 +27,11 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Releas
 - **CI:** lint job runs `make check-x-net-pin` and pins `gocyclo` to the Makefile version (#73).
 - **Dependabot:** `k8s.io/*` module updates are grouped (#77).
 
+### Tests
+
+- **Hysteresis cycle:** `confirm_alert: 2` with a real sqlite store sends on the second unhealthy tick and keeps the observed severity in the store (#63).
+- **E2E kube:** kind now runs YAML `databases:` plus `kube.loki` without `kube.postgres` and requires the Loki stream (#65).
+
 ### Docs
 
 - **VHS demo:** green prompt and typed commands (same tape style as gghstats); regenerate with `GOPATH/bin` first on `PATH`. Sample config in the GIF uses canonical `/etc/pgwd` and `/var/lib/pgwd` paths.

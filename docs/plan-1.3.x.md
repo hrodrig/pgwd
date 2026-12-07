@@ -38,9 +38,9 @@ Code for issues #63–#77 (and part of #91) is on `develop`. GitHub issues stay 
 
 | Issue | Landed on `develop` | Oracle still required |
 |-------|---------------------|------------------------|
-| #63 | Observed state persist; first confirmed tick can send | Cycle with a **real sqlite** store: tick 1 does not send, tick 2 sends, store row is the observed severity. Test must fail on `v1.2.2`. |
+| #63 | Observed state persist; first confirmed tick can send | Cycle with a **real sqlite** store: tick 1 does not send, tick 2 sends, store row is the observed severity. `TestMakeRunFunc_confirmAlertSqliteCycle` fails on `v1.2.2` and passes on `develop`. |
 | #64 | `-h` restores unvisited secrets | Keep `TestMain_HelpDoesNotLeakConfigSecrets`. Add a CI oracle that usage output has no DSN password or webhook path (S10). |
-| #65 | `setupKubeLoki` runs even when `databases:` is set | e2e: YAML **one** `databases:` entry + `kube.loki`, **no** `kube.postgres`. Loki sender count > 0. Current kind script uses flags + `-db-url` and does not cover this YAML. |
+| #65 | `setupKubeLoki` runs even when `databases:` is set | e2e: YAML **one** `databases:` entry + `kube.loki`, **no** `kube.postgres`. Loki stream for client `pgwd-e2e-yaml-loki`. The kind script covers this YAML after the flag path. |
 | #66 | Per-DB long_query defaults and stale validation | Keep existing unit tests. Optional: load `contrib/pgwd.conf.example` in a test. |
 | #67 | `-config=` and CLI over `PGWD_CONFIG` | Add a black-box test: explicit missing path fails startup. |
 | #68 | Notify/persist use a fresh timeout | Keep the helper test. Add a check that expires, then notify + persist still run. |
@@ -146,9 +146,9 @@ Checkboxes are the 1.3 implementation list. Track A oracles may land before `v1.
 
 ### Task 1: Track A oracles
 
-- [ ] A1 sqlite cycle for #63
+- [x] A1 sqlite cycle for #63
 - [ ] S10 CI usage/help secret scan for #64
-- [ ] K3 YAML `databases:` + `kube.loki` e2e for #65
+- [x] K3 YAML `databases:` + `kube.loki` e2e for #65
 - [ ] Explicit missing `-config` path for #67
 - [ ] Expired-check notify/persist cycle for #68
 - [ ] Assert `WriteTimeout` / `MaxHeaderBytes` for #72
@@ -240,4 +240,4 @@ Checkboxes are the 1.3 implementation list. Track A oracles may land before `v1.
 
 ## Next step
 
-Keep this file as the 1.3 inventory when cutting 1.2.3. Start Track A oracles and Track B topic PRs on `develop` after that tag, unless a leftover oracle is XS and already scheduled before the bump.
+Keep this file as the 1.3 inventory when cutting 1.2.3. A1 sqlite and K3 YAML `kube.loki` are the leftover oracles scheduled before the 1.2.3 tag. Remaining Track A oracles and Track B topic PRs start on `develop` after that tag.
