@@ -6,6 +6,27 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Releas
 
 ## [Unreleased]
 
+### Fixed
+
+- **Hysteresis:** `confirm_alert > 1` with a metrics store now persists the observed check state, so consecutive unhealthy ticks confirm and send threshold alerts (#63).
+- **CLI help:** `-h` and invalid flags no longer print webhook URLs, tokens, routing keys, HMAC secrets, or database URLs loaded from config (#64).
+- **kube.loki:** YAML `databases:` no longer skips Loki port-forward when `kube.loki` is set (#65).
+- **Per-database long_query / stale:** omitted `long_query_min_count` / cooldown get documented defaults; `threshold.stale` without `stale_age` is rejected per databases entry (#66).
+- **Config path:** `-config=/path` and `--config=/path` load the named file; CLI `-config` overrides `PGWD_CONFIG`. An explicit missing path fails startup (#67).
+- **Connect failure delivery:** notify and store persist use a fresh timeout if the check context already expired (#68).
+- **Hysteresis store errors:** `LastStates` failures are logged and do not suppress threshold alerts (#69).
+- **Packages:** Debian/RPM prerm stops and disables units only on full removal, not on upgrade (#70).
+- **`/metrics`:** 500 responses use a generic body instead of the raw store error (#71).
+- **Update check:** official builds whose `Version` includes a `v` prefix can detect a newer GitHub release (#74).
+- **PagerDuty:** resolution after `connect_failure` / `too_many_clients` resolves the `:connect` incident (#75).
+
+### Changed
+
+- **YAML:** unknown keys fail config load (`KnownFields`) (#76).
+- **HTTP `/metrics`:** `WriteTimeout` and `MaxHeaderBytes` on the optional server (#72).
+- **CI:** lint job runs `make check-x-net-pin` and pins `gocyclo` to the Makefile version (#73).
+- **Dependabot:** `k8s.io/*` module updates are grouped (#77).
+
 ## [1.2.2] - 2026-11-25
 
 Dependency refresh after v1.2.1: Go modules and GitHub Actions bumps validated on `develop` (local + CI). No operator-facing behavior changes.

@@ -75,7 +75,7 @@ log_level: info    # info (default) or debug; debug = verbose dry-run stats
 # client: optional; defaults to base client + "-" + db name from URL path (NOT the hostname).
 #   If two URLs use the same path db name on different hosts, set explicit distinct clients
 #   or SQLite history / hysteresis / resolution will collide (key is client+cluster+database).
-# kube.postgres / -kube-postgres is NOT supported with databases: (multi-DB = direct URLs only).
+# kube.postgres / -kube-postgres is not supported with multiple databases: entries (multi-DB = direct URLs). A single databases: entry + kube is supported.
 #
 databases:
   - url: postgres://user:pass@localhost:5432/mydb

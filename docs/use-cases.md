@@ -24,7 +24,8 @@ Choosing **pgwd vs other tools** (exporter, SaaS, DIY): **[compare.md](./compare
 
 | Request | Result | Workaround |
 |---------|--------|------------|
-| `kube.postgres` + `databases:` in **one** process | Validation **error** | UC-6 (port-forwards + `databases:`) or UC-7 (N processes) |
+| `kube.postgres` + **multiple** `databases:` in **one** process | Validation **error** | UC-6 (port-forwards + `databases:`) or UC-7 (N processes) |
+| `kube.postgres` + a **single** `databases:` entry | Supported | Same as former top-level `db:` + kube |
 | `kube.password_from_secret` for **multiple** Secrets | **One** Secret per config | Full DSN per `databases[].url`, or UC-7 |
 | Per-database `kube.postgres` inside `databases:` | Not implemented | Roadmap post-1.0 — [ROADMAP.md](../ROADMAP.md) |
 | `DISCOVER_MY_PASSWORD` | Removed | [kubernetes-passwords.md](./kubernetes-passwords.md) |
@@ -144,7 +145,7 @@ See [contrib/k8s/README.md — Multiple databases](../contrib/k8s/README.md#mult
 
 **When:** several Postgres **Services** inside K8s; pgwd on a **VM**; you want **one daemon** checking all.
 
-**Cannot use:** `-kube-postgres` + `databases:` together.  
+**Cannot use:** `-kube-postgres` with **multiple** `databases:` entries.  
 **Use:** **N port-forwards** (distinct local ports) + **`databases:`** with `localhost` URLs.
 
 ### 1. Port-forwards (systemd, supervisor, or script)

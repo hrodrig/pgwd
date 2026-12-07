@@ -1,6 +1,6 @@
 # pgwd roadmap
 
-**Current release:** [v1.2.2](VERSION) · **Branch:** `develop` · **Next:** remaining [plan-1.2.x.md](docs/plan-1.2.x.md) hygiene (KnownFields, env honesty) as needed
+**Current release:** [v1.2.2](VERSION) · **Branch:** `develop` · **Next:** short **1.2.3** patch (audit reliability/security on [plan-1.2.x.md](docs/plan-1.2.x.md)); remaining env honesty and hardening parked in [plan-1.3.x.md](docs/plan-1.3.x.md)
 
 **Status (2026-11-25):** **v1.2.2** shipped (dependency refresh: pgx **5.13.0**, mysql **1.10.2**, go-sqlite3 **0.38.0**, k8s **0.37.2**, Actions majors). **v1.2.1** security/reliability hardening remains. Stable API remains **v1.0.0** (+ additive 1.1+/1.2 keys). Distro packaging continues in **1.x** (not a hard tag gate).
 
@@ -43,6 +43,8 @@ flowchart LR
 | **1.2.0** | ✅ Shipped | Sep 2026 | SQLite driver bump for Debian packaging | [CHANGELOG](CHANGELOG.md#120---2026-09-05) |
 | **1.2.1** | ✅ Shipped | Nov 2026 | Security/reliability audit hardening (Go 1.27.4, daemon, `/metrics`, notify, kube) | [CHANGELOG](CHANGELOG.md#121---2026-11-24) · [plan-1.2.x.md](docs/plan-1.2.x.md) |
 | **1.2.2** | ✅ Shipped | Nov 2026 | Dependency refresh (pgx, mysql, sqlite3, k8s 0.37.2, Actions) | [CHANGELOG](CHANGELOG.md#122---2026-11-25) |
+| **1.2.3** | 🚧 In progress | Dec 2026 | Short audit patch: hysteresis, secret-safe `-h`, kube.loki, config path, package prerm, KnownFields | [CHANGELOG](CHANGELOG.md#unreleased) · [plan-1.2.x.md](docs/plan-1.2.x.md) |
+| **1.3.x** | 📋 Planned | TBD | Remaining hardening: env honesty, supply chain pins, OpenBSD pledge, kube race, packaging checksums | [plan-1.3.x.md](docs/plan-1.3.x.md) |
 
 **Suggested calendar** (from band plans — **slip OK**; 0.7.x started 2026-07-02):
 
@@ -59,6 +61,8 @@ flowchart LR
 | Sep 5 | v1.2.0 ✅ |
 | Nov 24 | v1.2.1 ✅ (security/reliability; leftover [plan-1.2.x.md](docs/plan-1.2.x.md) items optional) |
 | Nov 25 | v1.2.2 ✅ (dependency refresh) |
+| Dec 2026 | v1.2.3 🚧 (short audit patch) |
+| TBD | v1.3.0 (remaining audit items) |
 
 Each band: design → implement → test → `make release-check` → docs → tag from `main`.
 
@@ -202,7 +206,7 @@ Full detail: [CHANGELOG.md](CHANGELOG.md).
 | **TimescaleDB** | Use existing `metrics_store.driver: postgres` — no dedicated backend |
 | **Helm / Compose prod paths** | [pgwd-selfhosted](https://github.com/hrodrig/pgwd-selfhosted) — this repo ships binary, packages, image |
 | **K8s passwords** | Deprecate `DISCOVER_MY_PASSWORD` (exec) → Secret-backed DSN — [kubernetes-passwords.md](docs/kubernetes-passwords.md) |
-| **Multi-DB + kube** | `-kube-postgres` not supported with `databases:` until per-db kube exists (post-1.0) |
+| **Multi-DB + kube** | `-kube-postgres` not supported with **multiple** `databases:` entries; a **single** entry + kube is supported |
 | **Connect failure alerts** | Always sent when notifiers configured (no extra flag) |
 | **HTTP `/metrics` privacy** | Opt-in token/basic auth (0.9.x); default anonymous in-cluster scrape; operator controls bind/network |
 | **Alert repeat (1.1.x)** | Default: transition/escalation/de-escalation only; `notifications.repeat_while_firing` restores per-interval spam |

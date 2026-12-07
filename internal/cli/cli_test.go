@@ -1,12 +1,27 @@
 package cli
 
 import (
+	"context"
 	"path/filepath"
 	"testing"
 	"time"
 
 	"github.com/hrodrig/pgwd/internal/config"
 )
+
+func TestNotifyPersistContext_ignoresCanceledParentDeadline(t *testing.T) {
+	parent, cancel := context.WithTimeout(context.Background(), time.Nanosecond)
+	defer cancel()
+	time.Sleep(2 * time.Millisecond)
+	if parent.Err() == nil {
+		t.Fatal("parent should be expired")
+	}
+	ctx, stop := notifyPersistContext(parent)
+	defer stop()
+	if ctx.Err() != nil {
+		t.Fatalf("notify ctx should still be usable, got %v", ctx.Err())
+	}
+}
 
 func TestCheckTimeout(t *testing.T) {
 	tests := []struct {

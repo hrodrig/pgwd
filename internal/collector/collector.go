@@ -9,6 +9,7 @@ import (
 	"crypto/sha256"
 	"encoding/json"
 	"fmt"
+	"io"
 	"log"
 	"net"
 	"net/http"
@@ -191,19 +192,23 @@ func checkUpdate(client *http.Client, info BuildInfo, debug bool) {
 	var latest struct {
 		TagName string `json:"tag_name"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&latest); err != nil {
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&latest); err != nil {
 		debugLog(debug, "collector: update check decode failed: %v", err)
 		return
 	}
 
+	current := strings.TrimPrefix(strings.TrimSpace(info.Version), "v")
+	if current == "" || current == "dev" {
+		return
+	}
 	latestVer := strings.TrimPrefix(latest.TagName, "v")
-	if latestVer == "" || latestVer == info.Version {
+	if latestVer == "" || latestVer == current {
 		return
 	}
 
-	if semverGT(latestVer, info.Version) {
+	if semverGT(latestVer, current) {
 		log.Printf("pgwd: a new release has been found: %s — please consider upgrading (current: v%s)",
-			latest.TagName, info.Version)
+			latest.TagName, current)
 	}
 }
 

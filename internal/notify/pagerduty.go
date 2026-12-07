@@ -95,7 +95,11 @@ func pagerDutyDedupKey(ev Event) string {
 	case "test":
 		suffix = "test"
 	case "resolution":
-		suffix = "connections"
+		if ev.DedupClass == "connect" {
+			suffix = "connect"
+		} else {
+			suffix = "connections"
+		}
 	}
 	return fmt.Sprintf("pgwd:%s:%s:%s:%s", seg(ev.Client), seg(ev.Cluster), seg(ev.Database), suffix)
 }

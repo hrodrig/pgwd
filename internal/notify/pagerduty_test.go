@@ -27,6 +27,11 @@ func TestPagerDutyDedupKey(t *testing.T) {
 			want: "pgwd:c:cl:d:connections",
 		},
 		{
+			name: "resolution after connect_failure",
+			ev:   Event{Threshold: "resolution", DedupClass: "connect", Client: "c", Cluster: "cl", Database: "d"},
+			want: "pgwd:c:cl:d:connect",
+		},
+		{
 			name: "long_query",
 			ev:   Event{Threshold: "long_query", Client: "c", Cluster: "cl", Database: "d"},
 			want: "pgwd:c:cl:d:long_query",

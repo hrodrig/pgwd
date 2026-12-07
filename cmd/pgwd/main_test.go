@@ -100,6 +100,37 @@ func TestMain_Help(t *testing.T) {
 	}
 }
 
+func TestMain_HelpDoesNotLeakConfigSecrets(t *testing.T) {
+	configPath := filepath.Join(t.TempDir(), "pgwd.conf")
+	secret := "https://hooks.slack.com/services/SECRETPATH"
+	content := "client: leak-test\ndatabases:\n  - url: postgres://user:SECRETPASS@localhost/db\nnotifications:\n  slack:\n    webhook: \"" + secret + "\"\n"
+	if err := os.WriteFile(configPath, []byte(content), 0600); err != nil {
+		t.Fatal(err)
+	}
+	stdout, stderr, code := runBinary("-config", configPath, "-h")
+	if code != 0 {
+		t.Errorf("pgwd -h: exit code %d, want 0; stderr=%q", code, stderr)
+	}
+	combined := stdout + stderr
+	if strings.Contains(combined, secret) || strings.Contains(combined, "SECRETPASS") {
+		t.Fatalf("help output leaked secrets: %q", combined)
+	}
+}
+
+func TestMain_ConfigEqualsForm(t *testing.T) {
+	configPath := filepath.Join(t.TempDir(), "pgwd.conf")
+	if err := os.WriteFile(configPath, []byte("client: mymonitor\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	_, stderr, code := runBinary("-config=" + configPath)
+	if code == 0 {
+		t.Errorf("missing db url via -config=: want non-zero exit, got 0")
+	}
+	if !strings.Contains(stderr, "database") && !strings.Contains(stderr, "db") {
+		t.Errorf("stderr %q should mention database/db (config was loaded via -config=)", stderr)
+	}
+}
+
 func TestMain_MissingClient(t *testing.T) {
 	// Config with databases url but no client: should fail validation
 	configPath := filepath.Join(t.TempDir(), "pgwd.conf")

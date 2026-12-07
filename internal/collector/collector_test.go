@@ -187,6 +187,19 @@ func TestCheckUpdate_warnsOnNewerRelease(t *testing.T) {
 	CheckUpdate(BuildInfo{Version: "0.9.0"}, false)
 }
 
+func TestCheckUpdate_vPrefixOnCurrentVersion(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte(`{"tag_name":"v99.0.0"}`))
+	}))
+	defer srv.Close()
+
+	old := releaseCheckURL
+	releaseCheckURL = srv.URL
+	t.Cleanup(func() { releaseCheckURL = old })
+
+	CheckUpdate(BuildInfo{Version: "v0.9.0"}, false)
+}
+
 func TestCheckUpdate_sameVersionNoWarn(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		_, _ = w.Write([]byte(`{"tag_name":"v0.9.0"}`))

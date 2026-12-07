@@ -97,6 +97,9 @@ jobs:
         with:
           go-version-file: go.mod
 
+      - name: Check golang.org/x/net floor
+        run: make check-x-net-pin
+
       - name: Check gofmt
         run: |
           unformatted=$(gofmt -s -l .)
@@ -106,7 +109,7 @@ jobs:
         run: go vet ./...
 
       - name: Install gocyclo
-        run: go install github.com/fzipp/gocyclo/cmd/gocyclo@latest
+        run: go install github.com/fzipp/gocyclo/cmd/gocyclo@v0.6.0
 
       - name: Run gocyclo
         run: gocyclo -over 14 .
