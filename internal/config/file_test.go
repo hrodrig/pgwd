@@ -8,6 +8,45 @@ import (
 	"time"
 )
 
+func TestFromFile_UnknownKey(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "pgwd.conf")
+	content := "client: x\nnot_a_real_key: true\ndatabases:\n  - url: postgres://localhost/db\n"
+	if err := os.WriteFile(path, []byte(content), 0600); err != nil {
+		t.Fatal(err)
+	}
+	_, _, err := FromFile(path)
+	if err == nil {
+		t.Fatal("expected error for unknown YAML key")
+	}
+}
+
+func TestFromFile_LongQueryDefaultsPerDatabase(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "pgwd.conf")
+	content := `
+client: test-monitor
+sqlite:
+  path: /tmp/pgwd.db
+databases:
+  - url: postgres://localhost/testdb
+    long_query_min_seconds: 30
+`
+	if err := os.WriteFile(path, []byte(content), 0600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, loaded, err := FromFile(path)
+	if err != nil || !loaded {
+		t.Fatalf("FromFile: loaded=%v err=%v", loaded, err)
+	}
+	if len(cfg.Databases) != 1 {
+		t.Fatalf("databases = %#v", cfg.Databases)
+	}
+	if cfg.Databases[0].LongQueryMinCount != 1 || cfg.Databases[0].LongQueryCooldownSeconds != 3600 {
+		t.Fatalf("long_query defaults: count=%d cooldown=%d", cfg.Databases[0].LongQueryMinCount, cfg.Databases[0].LongQueryCooldownSeconds)
+	}
+}
+
 func TestFromFile_NotFound(t *testing.T) {
 	cfg, loaded, err := FromFile("/nonexistent/path/pgwd.conf")
 	if err != nil {

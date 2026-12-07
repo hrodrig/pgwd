@@ -138,18 +138,49 @@ type Config struct {
 	HTTPMetricsBasicPassword string // optional basic auth password for /metrics only
 }
 
-// ConfigPath returns the config file path: -config flag, PGWD_CONFIG, or DefaultConfigPath.
-// Call before flag.Parse for other flags; parses -config and --config from os.Args.
+// ConfigPath returns the config file path: -config / --config (including = form),
+// then PGWD_CONFIG, then DefaultConfigPath. CLI wins over the environment.
 func ConfigPath() string {
+	if p, ok := cliConfigPath(os.Args); ok {
+		return p
+	}
 	if v := os.Getenv("PGWD_CONFIG"); v != "" {
 		return v
 	}
-	for i := 1; i < len(os.Args)-1; i++ {
-		if (os.Args[i] == "-config" || os.Args[i] == "--config") && os.Args[i+1] != "" {
-			return os.Args[i+1]
+	return DefaultConfigPath
+}
+
+// ConfigPathExplicit is true when the operator set -config or PGWD_CONFIG.
+func ConfigPathExplicit() bool {
+	if _, ok := cliConfigPath(os.Args); ok {
+		return true
+	}
+	return os.Getenv("PGWD_CONFIG") != ""
+}
+
+func cliConfigPath(args []string) (string, bool) {
+	for i := 1; i < len(args); i++ {
+		a := args[i]
+		if a == "--" {
+			break
+		}
+		if strings.HasPrefix(a, "-config=") {
+			p := strings.TrimPrefix(a, "-config=")
+			if p != "" {
+				return p, true
+			}
+		}
+		if strings.HasPrefix(a, "--config=") {
+			p := strings.TrimPrefix(a, "--config=")
+			if p != "" {
+				return p, true
+			}
+		}
+		if (a == "-config" || a == "--config") && i+1 < len(args) && args[i+1] != "" && !strings.HasPrefix(args[i+1], "-") {
+			return args[i+1], true
 		}
 	}
-	return DefaultConfigPath
+	return "", false
 }
 
 func env(key, def string) string {

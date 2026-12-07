@@ -634,6 +634,9 @@ func TestApplyDefaults_InvalidLogLevelNormalized(t *testing.T) {
 
 func TestConfigPath_EnvVar(t *testing.T) {
 	t.Setenv("PGWD_CONFIG", "/custom/path/pgwd.conf")
+	old := os.Args
+	os.Args = []string{"pgwd"}
+	t.Cleanup(func() { os.Args = old })
 	if got := ConfigPath(); got != "/custom/path/pgwd.conf" {
 		t.Errorf("ConfigPath via env: got %q, want /custom/path/pgwd.conf", got)
 	}
@@ -642,9 +645,30 @@ func TestConfigPath_EnvVar(t *testing.T) {
 func TestConfigPath_Default(t *testing.T) {
 	t.Setenv("PGWD_CONFIG", "")
 	os.Unsetenv("PGWD_CONFIG")
+	old := os.Args
+	os.Args = []string{"pgwd"}
+	t.Cleanup(func() { os.Args = old })
 	got := ConfigPath()
 	if got != DefaultConfigPath {
 		t.Errorf("ConfigPath default: got %q, want %q", got, DefaultConfigPath)
+	}
+}
+
+func TestConfigPath_CLIWinsOverEnv(t *testing.T) {
+	t.Setenv("PGWD_CONFIG", "/from/env.conf")
+	old := os.Args
+	t.Cleanup(func() { os.Args = old })
+
+	os.Args = []string{"pgwd", "-config=/from/equals.conf"}
+	if got := ConfigPath(); got != "/from/equals.conf" {
+		t.Fatalf("equals form: got %q", got)
+	}
+	os.Args = []string{"pgwd", "--config", "/from/space.conf"}
+	if got := ConfigPath(); got != "/from/space.conf" {
+		t.Fatalf("space form: got %q", got)
+	}
+	if !ConfigPathExplicit() {
+		t.Fatal("expected explicit path")
 	}
 }
 

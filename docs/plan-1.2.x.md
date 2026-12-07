@@ -97,25 +97,25 @@
 
 ### Task 1: Dependabot + tool pins
 
-- [ ] **Step 1: Add `.github/dependabot.yml`** (`gomod` + `github-actions`, weekly, groups for gomod)
-- [ ] **Step 2: Replace `@latest` govulncheck/gocyclo (and document goreleaser-action version policy)**
+- [x] **Step 1: Add `.github/dependabot.yml`** (`gomod` + `github-actions`, weekly). 1.2.3 groups `k8s.io/*`.
+- [x] **Step 2: Replace `@latest` govulncheck/gocyclo.** 1.2.3 pins CI `gocyclo@v0.6.0`. Action SHA pins stay in [plan-1.3.x.md](./plan-1.3.x.md) (#83).
 - [ ] **Step 3: Commit** (after approval)
 
 ---
 
 ### Task 2: KnownFields + env parse + store error logs
 
-- [ ] **Step 1: Failing tests** — unknown YAML key; `PGWD_INTERVAL=abc` does not become `0`
-- [ ] **Step 2: Implement decoder KnownFields + envInt/envDuration fix**
-- [ ] **Step 3: Log errors instead of `_` on LastStates / related paths in `internal/run`**
+- [x] **Step 1: Failing tests** — unknown YAML key. Env `PGWD_INTERVAL=abc` honesty is #78 / [plan-1.3.x.md](./plan-1.3.x.md).
+- [x] **Step 2: Implement decoder KnownFields.** Env parse honesty deferred to 1.3 (#78).
+- [x] **Step 3: Log errors instead of `_` on LastStates / related paths in `internal/run`**
 - [ ] **Step 4: Tests PASS; commit** (after approval)
 
 ---
 
 ### Task 3: HTTP timeouts
 
-- [ ] **Step 1: Set `ReadHeaderTimeout` (e.g. 10s) on `http.Server` in `httpsrv`**
-- [ ] **Step 2: Test or smoke that server still starts; commit** (after approval)
+- [x] **Step 1: Set `ReadHeaderTimeout` (e.g. 10s) on `http.Server` in `httpsrv`** (shipped in 1.2.1). 1.2.3 adds `WriteTimeout` / `MaxHeaderBytes`.
+- [x] **Step 2: Test or smoke that server still starts**
 
 ---
 

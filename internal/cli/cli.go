@@ -114,34 +114,36 @@ func handlePrintSampleConfig() {
 // printVersion and exit without starting the monitor.
 func parseFlags(cfg *config.Config) (showVersion bool) {
 	rejectRemovedThresholdFlags()
+	snap := *cfg
 	showVersionFlag := flag.Bool("version", false, "print version and exit")
 	configPath := config.ConfigPath()
 	flag.StringVar(&configPath, "config", configPath, "Config file path (PGWD_CONFIG); default /etc/pgwd/pgwd.conf")
-	flag.StringVar(&cfg.DBURL, "db-url", cfg.DBURL, "PostgreSQL connection URL (PGWD_DB_URL); prefer env or password_from_secret — the flag value is visible in ps")
+	// Secret-bearing flags use empty defaults so -h / invalid flags cannot dump config secrets.
+	flag.StringVar(&cfg.DBURL, "db-url", "", "PostgreSQL connection URL (PGWD_DB_URL); prefer env or password_from_secret — the flag value is visible in ps")
 	flag.IntVar(&cfg.ThresholdIdle, "db-threshold-idle", cfg.ThresholdIdle, "Alert when idle connections >= N (PGWD_DB_THRESHOLD_IDLE)")
 	flag.IntVar(&cfg.StaleAge, "db-stale-age", cfg.StaleAge, "Consider connection stale if open longer than N seconds (PGWD_DB_STALE_AGE)")
 	flag.IntVar(&cfg.ThresholdStale, "db-threshold-stale", cfg.ThresholdStale, "Alert when stale connections (open > stale-age) >= N (PGWD_DB_THRESHOLD_STALE)")
 	flag.IntVar(&cfg.LongQueryMinSeconds, "db-long-query-min-seconds", cfg.LongQueryMinSeconds, "Alert on active queries running longer than N seconds; 0=off. Requires metrics store; uses cooldown (PGWD_DB_LONG_QUERY_MIN_SECONDS)")
 	flag.IntVar(&cfg.LongQueryCooldownSeconds, "db-long-query-cooldown-seconds", cfg.LongQueryCooldownSeconds, "Min seconds between long_query notifications per target; default 3600 when min-seconds set (PGWD_DB_LONG_QUERY_COOLDOWN_SECONDS)")
 	flag.IntVar(&cfg.LongQueryMinCount, "db-long-query-min-count", cfg.LongQueryMinCount, "Alert when count of long-running queries >= N; default 1 (PGWD_DB_LONG_QUERY_MIN_COUNT)")
-	flag.StringVar(&cfg.SlackWebhook, "notifications-slack-webhook", cfg.SlackWebhook, "Slack Incoming Webhook URL (PGWD_NOTIFICATIONS_SLACK_WEBHOOK)")
-	flag.StringVar(&cfg.LokiURL, "notifications-loki-url", cfg.LokiURL, "Loki push API URL, e.g. http://localhost:3100/loki/api/v1/push (PGWD_NOTIFICATIONS_LOKI_URL)")
+	flag.StringVar(&cfg.SlackWebhook, "notifications-slack-webhook", "", "Slack Incoming Webhook URL (PGWD_NOTIFICATIONS_SLACK_WEBHOOK)")
+	flag.StringVar(&cfg.LokiURL, "notifications-loki-url", "", "Loki push API URL, e.g. http://localhost:3100/loki/api/v1/push (PGWD_NOTIFICATIONS_LOKI_URL)")
 	flag.StringVar(&cfg.LokiLabels, "notifications-loki-labels", cfg.LokiLabels, "Loki labels, e.g. app=pgwd,env=prod (PGWD_NOTIFICATIONS_LOKI_LABELS)")
 	flag.StringVar(&cfg.LokiOrgID, "notifications-loki-org-id", cfg.LokiOrgID, "Loki X-Scope-OrgID header (multi-tenancy); for 401 Unauthorized (PGWD_NOTIFICATIONS_LOKI_ORG_ID)")
-	flag.StringVar(&cfg.LokiBearerToken, "notifications-loki-bearer-token", cfg.LokiBearerToken, "Loki Authorization: Bearer token (PGWD_NOTIFICATIONS_LOKI_BEARER_TOKEN)")
+	flag.StringVar(&cfg.LokiBearerToken, "notifications-loki-bearer-token", "", "Loki Authorization: Bearer token (PGWD_NOTIFICATIONS_LOKI_BEARER_TOKEN)")
 	flag.BoolVar(&cfg.PagerDutyEnabled, "notifications-pagerduty-enabled", cfg.PagerDutyEnabled, "Enable PagerDuty Events v2 notifications (PGWD_NOTIFICATIONS_PAGERDUTY_ENABLED)")
-	flag.StringVar(&cfg.PagerDutyRoutingKey, "notifications-pagerduty-routing-key", cfg.PagerDutyRoutingKey, "PagerDuty Events v2 routing key (PGWD_NOTIFICATIONS_PAGERDUTY_ROUTING_KEY)")
+	flag.StringVar(&cfg.PagerDutyRoutingKey, "notifications-pagerduty-routing-key", "", "PagerDuty Events v2 routing key (PGWD_NOTIFICATIONS_PAGERDUTY_ROUTING_KEY)")
 	flag.StringVar(&cfg.PagerDutySeverity, "notifications-pagerduty-severity", cfg.PagerDutySeverity, "PagerDuty default severity (PGWD_NOTIFICATIONS_PAGERDUTY_SEVERITY; default warning)")
 	flag.StringVar(&cfg.PagerDutySource, "notifications-pagerduty-source", cfg.PagerDutySource, "PagerDuty event source (PGWD_NOTIFICATIONS_PAGERDUTY_SOURCE; default pgwd)")
 	flag.BoolVar(&cfg.TeamsEnabled, "notifications-teams-enabled", cfg.TeamsEnabled, "Enable Microsoft Teams notifications (PGWD_NOTIFICATIONS_TEAMS_ENABLED)")
-	flag.StringVar(&cfg.TeamsWebhook, "notifications-teams-webhook", cfg.TeamsWebhook, "Microsoft Teams incoming webhook URL (PGWD_NOTIFICATIONS_TEAMS_WEBHOOK)")
+	flag.StringVar(&cfg.TeamsWebhook, "notifications-teams-webhook", "", "Microsoft Teams incoming webhook URL (PGWD_NOTIFICATIONS_TEAMS_WEBHOOK)")
 	flag.BoolVar(&cfg.GenericEnabled, "notifications-generic-enabled", cfg.GenericEnabled, "Enable generic webhook notifications (PGWD_NOTIFICATIONS_GENERIC_ENABLED)")
-	flag.StringVar(&cfg.GenericWebhookURL, "notifications-generic-webhook-url", cfg.GenericWebhookURL, "Generic webhook target URL (PGWD_NOTIFICATIONS_GENERIC_WEBHOOK_URL)")
+	flag.StringVar(&cfg.GenericWebhookURL, "notifications-generic-webhook-url", "", "Generic webhook target URL (PGWD_NOTIFICATIONS_GENERIC_WEBHOOK_URL)")
 	flag.StringVar(&cfg.GenericJSONKey, "notifications-generic-json-key", cfg.GenericJSONKey, "Generic webhook JSON field for message text (PGWD_NOTIFICATIONS_GENERIC_JSON_KEY; default text)")
-	flag.StringVar(&cfg.GenericHeadersJSON, "notifications-generic-headers", cfg.GenericHeadersJSON, "Generic webhook HTTP headers as JSON object (PGWD_NOTIFICATIONS_GENERIC_HEADERS)")
-	flag.StringVar(&cfg.GenericExtraFieldsJSON, "notifications-generic-extra-fields", cfg.GenericExtraFieldsJSON, "Generic webhook extra JSON fields as JSON object (PGWD_NOTIFICATIONS_GENERIC_EXTRA_FIELDS)")
-	flag.StringVar(&cfg.GenericBodyTemplate, "notifications-generic-body-template", cfg.GenericBodyTemplate, "Generic webhook Go template for custom JSON body (PGWD_NOTIFICATIONS_GENERIC_BODY_TEMPLATE)")
-	flag.StringVar(&cfg.GenericHMACSecret, "notifications-generic-hmac-secret", cfg.GenericHMACSecret, "Generic webhook HMAC-SHA256 signing secret (PGWD_NOTIFICATIONS_GENERIC_HMAC_SECRET)")
+	flag.StringVar(&cfg.GenericHeadersJSON, "notifications-generic-headers", "", "Generic webhook HTTP headers as JSON object (PGWD_NOTIFICATIONS_GENERIC_HEADERS)")
+	flag.StringVar(&cfg.GenericExtraFieldsJSON, "notifications-generic-extra-fields", "", "Generic webhook extra JSON fields as JSON object (PGWD_NOTIFICATIONS_GENERIC_EXTRA_FIELDS)")
+	flag.StringVar(&cfg.GenericBodyTemplate, "notifications-generic-body-template", "", "Generic webhook Go template for custom JSON body (PGWD_NOTIFICATIONS_GENERIC_BODY_TEMPLATE)")
+	flag.StringVar(&cfg.GenericHMACSecret, "notifications-generic-hmac-secret", "", "Generic webhook HMAC-SHA256 signing secret (PGWD_NOTIFICATIONS_GENERIC_HMAC_SECRET)")
 	flag.StringVar(&cfg.GenericHMACHeader, "notifications-generic-hmac-header", cfg.GenericHMACHeader, "Generic webhook HMAC signature header (PGWD_NOTIFICATIONS_GENERIC_HMAC_HEADER; default X-Pgwd-Signature)")
 	flag.IntVar(&cfg.RetryMaxAttempts, "notifications-retry-max-attempts", cfg.RetryMaxAttempts, "Notifier HTTP retry max attempts (PGWD_NOTIFICATIONS_RETRY_MAX_ATTEMPTS; default 3)")
 	retryInitialBackoff := flag.String("notifications-retry-initial-backoff", "", "Notifier HTTP retry initial backoff, e.g. 1s (PGWD_NOTIFICATIONS_RETRY_INITIAL_BACKOFF; default 1s)")
@@ -168,6 +170,7 @@ func parseFlags(cfg *config.Config) (showVersion bool) {
 	flag.StringVar(&cfg.ExportMetricsFormat, "export-metrics-format", cfg.ExportMetricsFormat, "Export persisted metrics from the configured metrics store; format: csv (file). Then exit (PGWD_EXPORT_METRICS_FORMAT)")
 	flag.StringVar(&cfg.ExportMetricsDestination, "export-metrics-destination", cfg.ExportMetricsDestination, "Output path for -export-metrics-format csv (PGWD_EXPORT_METRICS_DESTINATION)")
 	flag.Parse()
+	restoreUnvisitedSecrets(cfg, snap)
 	if *retryInitialBackoff != "" {
 		if d, err := time.ParseDuration(*retryInitialBackoff); err == nil {
 			cfg.RetryInitialBackoff = d
@@ -179,6 +182,27 @@ func parseFlags(cfg *config.Config) (showVersion bool) {
 		}
 	}
 	return *showVersionFlag
+}
+
+func restoreUnvisitedSecrets(cfg *config.Config, snap config.Config) {
+	visited := make(map[string]struct{})
+	flag.Visit(func(f *flag.Flag) { visited[f.Name] = struct{}{} })
+	restore := func(name string, dst *string, src string) {
+		if _, ok := visited[name]; !ok {
+			*dst = src
+		}
+	}
+	restore("db-url", &cfg.DBURL, snap.DBURL)
+	restore("notifications-slack-webhook", &cfg.SlackWebhook, snap.SlackWebhook)
+	restore("notifications-loki-url", &cfg.LokiURL, snap.LokiURL)
+	restore("notifications-loki-bearer-token", &cfg.LokiBearerToken, snap.LokiBearerToken)
+	restore("notifications-pagerduty-routing-key", &cfg.PagerDutyRoutingKey, snap.PagerDutyRoutingKey)
+	restore("notifications-teams-webhook", &cfg.TeamsWebhook, snap.TeamsWebhook)
+	restore("notifications-generic-webhook-url", &cfg.GenericWebhookURL, snap.GenericWebhookURL)
+	restore("notifications-generic-headers", &cfg.GenericHeadersJSON, snap.GenericHeadersJSON)
+	restore("notifications-generic-extra-fields", &cfg.GenericExtraFieldsJSON, snap.GenericExtraFieldsJSON)
+	restore("notifications-generic-body-template", &cfg.GenericBodyTemplate, snap.GenericBodyTemplate)
+	restore("notifications-generic-hmac-secret", &cfg.GenericHMACSecret, snap.GenericHMACSecret)
 }
 
 func rejectRemovedThresholdFlags() {
@@ -370,10 +394,10 @@ func Run() {
 	defer stop()
 
 	cfg.PromoteSingleDatabaseForKube()
-	if !cfg.UsesDatabases() {
+	if cfg.KubePostgres != "" {
 		defer setupKube(ctx, &cfg)()
-		defer setupKubeLoki(ctx, &cfg)()
 	}
+	defer setupKubeLoki(ctx, &cfg)()
 	if cfg.KubePostgres == "" && cfg.KubeLoki == "" {
 		openbsd.ApplyPledge()
 	}
@@ -408,6 +432,9 @@ func loadAndParseConfig() (config.Config, bool, string) {
 		log.Fatalf("pgwd: config file %s: %v", path, err)
 	}
 	if !loaded {
+		if config.ConfigPathExplicit() {
+			log.Fatalf("pgwd: config file %s: not found", path)
+		}
 		config.ApplyDefaults(&cfg)
 		config.ApplyEnv(&cfg)
 	} else {
@@ -523,11 +550,18 @@ func exitQueryErrorIf(cfg *config.Config, targets []config.DatabaseTarget, query
 	exitFunc(ExitQueryError)
 }
 
+func notifyPersistContext(parent context.Context) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(context.WithoutCancel(parent), 15*time.Second)
+}
+
 // handleConnectFailure notifies (if configured), persists connect_failure when a store is set,
 // then exits 2 for one-shot single-target (daemon continues), or logs for multi-DB.
+
 func handleConnectFailure(ctx context.Context, senders []notify.Sender, targetCfg *config.Config, cluster, client, ns, db string, connectErr error, targets []config.DatabaseTarget, st store.MetricsStorer) {
-	exitStrictIf(targetCfg, run.NotifyConnectFailure(ctx, senders, targetCfg, cluster, client, ns, db, connectErr))
-	run.PersistConnectFailure(ctx, st, cluster, client, ns, db, connectErr)
+	nctx, cancel := notifyPersistContext(ctx)
+	defer cancel()
+	exitStrictIf(targetCfg, run.NotifyConnectFailure(nctx, senders, targetCfg, cluster, client, ns, db, connectErr))
+	run.PersistConnectFailure(nctx, st, cluster, client, ns, db, connectErr)
 	if len(targets) == 1 {
 		exitConnectFailureIf(targetCfg, targets)
 		return
@@ -548,19 +582,21 @@ func runOneTarget(ctx context.Context, t config.DatabaseTarget, cfg *config.Conf
 
 	pool, err := postgres.Pool(checkCtx, t.URL)
 	if err != nil {
-		handleConnectFailure(checkCtx, senders, targetCfg, runCluster, runClient, runNamespace, runDatabase, err, targets, st)
+		handleConnectFailure(ctx, senders, targetCfg, runCluster, runClient, runNamespace, runDatabase, err, targets, st)
 		return
 	}
 	defer pool.Close()
 
 	// pgxpool is lazy; Ping forces a real connection so connect failures map to exit 2 (one-shot).
 	if err := pool.Ping(checkCtx); err != nil {
-		handleConnectFailure(checkCtx, senders, targetCfg, runCluster, runClient, runNamespace, runDatabase, err, targets, st)
+		handleConnectFailure(ctx, senders, targetCfg, runCluster, runClient, runNamespace, runDatabase, err, targets, st)
 		return
 	}
 
 	if err := run.ApplyThresholdDefaults(checkCtx, pool, targetCfg); err != nil {
-		exitStrictIf(targetCfg, run.NotifyConnectFailure(checkCtx, senders, targetCfg, runCluster, runClient, runNamespace, runDatabase, err))
+		nctx, cancel := notifyPersistContext(ctx)
+		defer cancel()
+		exitStrictIf(targetCfg, run.NotifyConnectFailure(nctx, senders, targetCfg, runCluster, runClient, runNamespace, runDatabase, err))
 		log.Printf("threshold config error [%s]: %v", t.Client, err)
 		exitQueryErrorIf(targetCfg, targets, true)
 		return

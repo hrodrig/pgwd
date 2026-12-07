@@ -522,6 +522,66 @@ func TestApplyHysteresisFilter_nilStore(t *testing.T) {
 	}
 }
 
+type failLastStatesStore struct{ memStore }
+
+func (failLastStatesStore) LastStates(context.Context, string, string, string, int) ([]string, error) {
+	return nil, errors.New("store boom")
+}
+
+func TestApplyHysteresisFilter_LastStatesErrorFailsOpen(t *testing.T) {
+	cfg := &config.Config{ConfirmAlert: 3}
+	events := []notify.Event{{Threshold: "total", Message: "m"}}
+	out := ApplyHysteresisFilter(context.Background(), &failLastStatesStore{}, cfg, "c", "cl", "d", "alert", events)
+	if len(out) != 1 {
+		t.Fatalf("want fail-open pass-through, got %d", len(out))
+	}
+}
+
+type recStore struct {
+	memStore
+	recs []store.Record
+}
+
+func (r *recStore) Insert(_ context.Context, rec store.Record) error {
+	r.recs = append([]store.Record{rec}, r.recs...)
+	return nil
+}
+
+func (r *recStore) LastStates(_ context.Context, _, _, _ string, n int) ([]string, error) {
+	if n <= 0 {
+		return nil, nil
+	}
+	out := make([]string, 0, n)
+	for i := 0; i < n && i < len(r.recs); i++ {
+		out = append(out, r.recs[i].State)
+	}
+	return out, nil
+}
+
+func TestMakeRunFunc_confirmAlertPersistsObservedState(t *testing.T) {
+	ctx := context.Background()
+	q := statsQuerierMock(100, 80, 10, 90, 0, 0)
+	cfg := &config.Config{ThresholdLevels: "75,85,95", ConfirmAlert: 2}
+	s := &fakeSender{}
+	st := &recStore{}
+	fn := MakeRunFunc(ctx, q, cfg, []notify.Sender{s}, st, "cl", "c", "ns", "db", nil)
+	if out := fn(); out.QueryFailed {
+		t.Fatalf("tick1: %+v", out)
+	}
+	if s.n != 0 {
+		t.Fatalf("tick1 should suppress until confirmed, Send n=%d", s.n)
+	}
+	if len(st.recs) != 1 || st.recs[0].State == "ok" {
+		t.Fatalf("tick1 persisted %+v", st.recs)
+	}
+	if out := fn(); out.QueryFailed {
+		t.Fatalf("tick2: %+v", out)
+	}
+	if s.n != 1 {
+		t.Fatalf("tick2 after confirm: Send n=%d, want 1", s.n)
+	}
+}
+
 func statsQuerierMock(maxConn, active, idle, total, stale, longQ int) *fakeQuerier {
 	return &fakeQuerier{
 		queryRow: func(_ context.Context, sql string, _ ...any) pgx.Row {

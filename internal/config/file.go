@@ -1,6 +1,7 @@
 package config
 
 import (
+	"bytes"
 	"fmt"
 	"net/url"
 	"os"
@@ -134,7 +135,9 @@ func FromFile(path string) (Config, bool, error) {
 		return Config{}, false, err
 	}
 	var fc fileConfig
-	if err := yaml.Unmarshal(data, &fc); err != nil {
+	dec := yaml.NewDecoder(bytes.NewReader(data))
+	dec.KnownFields(true)
+	if err := dec.Decode(&fc); err != nil {
 		return Config{}, false, err
 	}
 	for _, d := range fc.Databases {
@@ -254,7 +257,20 @@ func mergeDBTarget(baseClient string, base, over fileConfigDB) DatabaseTarget {
 	if t.ThresholdLevels == "" {
 		t.ThresholdLevels = DefaultThresholdLevels
 	}
+	applyLongQueryDefaults(&t.LongQueryMinSeconds, &t.LongQueryMinCount, &t.LongQueryCooldownSeconds)
 	return t
+}
+
+func applyLongQueryDefaults(minSeconds, minCount, cooldown *int) {
+	if minSeconds == nil || *minSeconds <= 0 {
+		return
+	}
+	if minCount != nil && *minCount <= 0 {
+		*minCount = 1
+	}
+	if cooldown != nil && *cooldown <= 0 {
+		*cooldown = 3600
+	}
 }
 
 func orZero(a, b int) int {
@@ -291,6 +307,11 @@ func ApplyDefaults(c *Config) {
 	applyNotifyDefaults(c)
 	applySqliteAndConfirmDefaults(c)
 	applyHTTPDefaults(c)
+	applyLongQueryDefaults(&c.LongQueryMinSeconds, &c.LongQueryMinCount, &c.LongQueryCooldownSeconds)
+	for i := range c.Databases {
+		t := &c.Databases[i]
+		applyLongQueryDefaults(&t.LongQueryMinSeconds, &t.LongQueryMinCount, &t.LongQueryCooldownSeconds)
+	}
 }
 
 func applyCollectorDefaults(c *Config) {
@@ -337,13 +358,10 @@ func applyGeneralDefaults(c *Config) {
 func FinalizeAfterFlags(c *Config) {
 	MergeNotifyJSONFields(c)
 	applyNotifyDefaults(c)
-	if c.LongQueryMinSeconds > 0 {
-		if c.LongQueryMinCount <= 0 {
-			c.LongQueryMinCount = 1
-		}
-		if c.LongQueryCooldownSeconds <= 0 {
-			c.LongQueryCooldownSeconds = 3600
-		}
+	applyLongQueryDefaults(&c.LongQueryMinSeconds, &c.LongQueryMinCount, &c.LongQueryCooldownSeconds)
+	for i := range c.Databases {
+		t := &c.Databases[i]
+		applyLongQueryDefaults(&t.LongQueryMinSeconds, &t.LongQueryMinCount, &t.LongQueryCooldownSeconds)
 	}
 }
 

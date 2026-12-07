@@ -206,6 +206,35 @@ func TestServer_HandleMetrics_LabelEscape(t *testing.T) {
 	}
 }
 
+type metricsFailStore struct{ pingFailStore }
+
+func (metricsFailStore) LatestRecords(context.Context) ([]store.Record, error) {
+	return nil, errString("driver user=secret dbname=app")
+}
+
+func TestServer_HandleMetrics_storeErrorNoLeak(t *testing.T) {
+	cfg := &config.Config{
+		HTTPListen:      ":0",
+		HTTPBasePath:    "/api/pgwd/v1",
+		HTTPHealthPath:  "/healthz",
+		HTTPMetricsPath: "/metrics",
+	}
+	srv := New(cfg, metricsFailStore{})
+	req := httptest.NewRequest(http.MethodGet, "/api/pgwd/v1/metrics", nil)
+	rec := httptest.NewRecorder()
+	srv.mux.ServeHTTP(rec, req)
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("status = %d", rec.Code)
+	}
+	body := rec.Body.String()
+	if strings.Contains(body, "secret") || strings.Contains(body, "dbname") {
+		t.Fatalf("leaked store error: %q", body)
+	}
+	if !strings.Contains(body, "metrics store unavailable") {
+		t.Fatalf("body = %q", body)
+	}
+}
+
 func TestServer_StartStop(t *testing.T) {
 	cfg := &config.Config{HTTPListen: ":0", HTTPBasePath: "/api/pgwd/v1", HTTPHealthPath: "/healthz", HTTPMetricsPath: "/metrics"}
 	srv := New(cfg, nil)

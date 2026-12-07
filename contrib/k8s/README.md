@@ -197,7 +197,7 @@ Validate before cutover: `pgwd -validate-k8s-access` and `pgwd -config … -dry-
 **Use case:** one pgwd Deployment monitors **N Postgres** instances with **different credentials**.
 
 - Config: **`databases:`** — one **full DSN per entry** (`user`, `password`, in-cluster host).
-- **Do not** set `kube.postgres` (validation rejects `kube.postgres` + `databases:`).
+- Multi-entry `databases:` with `kube.postgres` is rejected. A **single** `databases:` entry with `kube.postgres` is supported.
 - **Do not** rely on `kube.password_from_secret` for N Secrets — inject each URL at deploy time.
 
 ### Deploy pattern
