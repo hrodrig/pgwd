@@ -30,6 +30,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Releas
 ### Docs
 
 - **VHS demo:** green prompt and typed commands (same tape style as gghstats); regenerate with `GOPATH/bin` first on `PATH`. Sample config in the GIF uses canonical `/etc/pgwd` and `/var/lib/pgwd` paths.
+- **Roadmap:** remaining audit items (#78–#91), 1.2.3 leftover oracles, and anti-yank release gates are listed in [docs/plan-1.3.x.md](docs/plan-1.3.x.md) so the 1.2.3 version cut does not drop them.
 
 ## [1.2.2] - 2026-11-25
 
