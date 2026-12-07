@@ -1,10 +1,10 @@
 # pgwd roadmap
 
-**Current release:** [v1.2.2](VERSION) · **Branch:** `develop` · **Next:** short **1.2.3** patch (audit reliability/security on [plan-1.2.x.md](docs/plan-1.2.x.md)); remaining env honesty and hardening parked in [plan-1.3.x.md](docs/plan-1.3.x.md)
+**Current release:** [v1.2.2](VERSION) · **Branch:** `develop` · **Next:** short **1.2.3** patch (audit reliability/security on [plan-1.2.x.md](docs/plan-1.2.x.md)); leftover oracles, remaining issues **#78–#91**, and anti-yank gates live in [plan-1.3.x.md](docs/plan-1.3.x.md)
 
-**Status (2026-11-25):** **v1.2.2** shipped (dependency refresh: pgx **5.13.0**, mysql **1.10.2**, go-sqlite3 **0.38.0**, k8s **0.37.2**, Actions majors). **v1.2.1** security/reliability hardening remains. Stable API remains **v1.0.0** (+ additive 1.1+/1.2 keys). Distro packaging continues in **1.x** (not a hard tag gate).
+**Status (2026-12-07):** **v1.2.2** shipped. The 1.2.3 patch is on `develop`; `VERSION` still matches **1.2.2** until a dedicated release PR. Stable API remains **v1.0.0** (+ additive 1.1+/1.2 keys). Distro packaging continues in **1.x** (not a hard tag gate).
 
-This file is the **single roadmap index**. Shipped behavior: [SPECIFICATIONS.md](SPECIFICATIONS.md). Shipped releases: [CHANGELOG.md](CHANGELOG.md). Implementation detail per band: [docs/plan-0.7.x.md](docs/plan-0.7.x.md) → … → [docs/plan-1.1.x.md](docs/plan-1.1.x.md) → [docs/plan-1.1.1.md](docs/plan-1.1.1.md) → [docs/plan-1.2.x.md](docs/plan-1.2.x.md).
+This file is the **single roadmap index**. Shipped behavior: [SPECIFICATIONS.md](SPECIFICATIONS.md). Shipped releases: [CHANGELOG.md](CHANGELOG.md). Implementation detail per band: [docs/plan-0.7.x.md](docs/plan-0.7.x.md) → … → [docs/plan-1.1.x.md](docs/plan-1.1.x.md) → [docs/plan-1.1.1.md](docs/plan-1.1.1.md) → [docs/plan-1.2.x.md](docs/plan-1.2.x.md) → [docs/plan-1.3.x.md](docs/plan-1.3.x.md).
 
 ---
 
@@ -44,7 +44,7 @@ flowchart LR
 | **1.2.1** | ✅ Shipped | Nov 2026 | Security/reliability audit hardening (Go 1.27.4, daemon, `/metrics`, notify, kube) | [CHANGELOG](CHANGELOG.md#121---2026-11-24) · [plan-1.2.x.md](docs/plan-1.2.x.md) |
 | **1.2.2** | ✅ Shipped | Nov 2026 | Dependency refresh (pgx, mysql, sqlite3, k8s 0.37.2, Actions) | [CHANGELOG](CHANGELOG.md#122---2026-11-25) |
 | **1.2.3** | 🚧 In progress | Dec 2026 | Short audit patch: hysteresis, secret-safe `-h`, kube.loki, config path, package prerm, KnownFields | [CHANGELOG](CHANGELOG.md#unreleased) · [plan-1.2.x.md](docs/plan-1.2.x.md) |
-| **1.3.x** | 📋 Planned | TBD | Remaining hardening: env honesty, supply chain pins, OpenBSD pledge, kube race, packaging checksums | [plan-1.3.x.md](docs/plan-1.3.x.md) |
+| **1.3.x** | 📋 Planned | TBD | 1.2.3 leftover oracles; env honesty; webhook redirects; OpenBSD pledge; kube race; install checksums; Action pins; sqlite WAL; `-strict`/multi-DB exits; `/metrics` fail-closed; notifier hygiene; anti-yank release gates | [plan-1.3.x.md](docs/plan-1.3.x.md) |
 
 **Suggested calendar** (from band plans — **slip OK**; 0.7.x started 2026-07-02):
 
@@ -62,7 +62,7 @@ flowchart LR
 | Nov 24 | v1.2.1 ✅ (security/reliability; leftover [plan-1.2.x.md](docs/plan-1.2.x.md) items optional) |
 | Nov 25 | v1.2.2 ✅ (dependency refresh) |
 | Dec 2026 | v1.2.3 🚧 (short audit patch) |
-| TBD | v1.3.0 (remaining audit items) |
+| TBD | v1.3.0 (1.2.3 leftover oracles + remaining audit items + anti-yank gates) |
 
 Each band: design → implement → test → `make release-check` → docs → tag from `main`.
 
@@ -171,9 +171,15 @@ Acceptance timelines are external (reviewers, freeze windows) — **not** a hard
 
 ### 1.2.x — audit hygiene 📋
 
-Dependabot (`gomod` + Actions), `KnownFields`, honest env int parse, HTTP `ReadHeaderTimeout`, packaging/docs sync (five notifiers, distroless README).
+Dependabot (`gomod` + Actions), `KnownFields`, HTTP `ReadHeaderTimeout`, packaging/docs sync (five notifiers, distroless README). 1.2.3 adds hysteresis persist, secret-safe `-h`, `kube.loki` with `databases:`, and related reliability fixes. Honest `PGWD_*` int/bool parse is **1.3** (#78).
 
 → [plan-1.2.x.md](docs/plan-1.2.x.md)
+
+### 1.3.x — remaining audit hardening and anti-yank gates 📋
+
+Carry-forward oracles for 1.2.3 (#63–#77), remaining issues #78–#91, and release gates: `-race` in `release-check`, secret oracles, YAML `kube.loki` e2e, verified `install.sh`, pinned Actions/GoReleaser, tag == `VERSION`, SECURITY.md yank procedure.
+
+→ [plan-1.3.x.md](docs/plan-1.3.x.md)
 
 ---
 
@@ -230,7 +236,7 @@ See [SPECIFICATIONS.md §2](SPECIFICATIONS.md#2-scope).
 
 **Shipped:** [1.1.x incident hygiene](docs/plan-1.1.x.md) in **v1.1.0**; [v1.1.1](CHANGELOG.md#111---2026-08-31) Go/`x/net` security patch.
 
-**Scheduled:** leftover [1.1.1 contract repair](docs/plan-1.1.1.md) · [1.2.x hygiene](docs/plan-1.2.x.md) (Dependabot, KnownFields, timeouts, docs sync).
+**Scheduled:** leftover [1.1.1 contract repair](docs/plan-1.1.1.md) · [1.2.x hygiene](docs/plan-1.2.x.md) (Dependabot, KnownFields, timeouts, docs sync) · [1.3.x remaining audit + anti-yank gates](docs/plan-1.3.x.md).
 
 Still ideas (not scheduled):
 
@@ -251,7 +257,7 @@ Track via GitHub issues; promote to a band plan when scheduled.
 | **ROADMAP.md** (this file) | Where we are, where we go, band index |
 | **[SPECIFICATIONS.md](SPECIFICATIONS.md)** | Observable behavior contract for **shipped** code (v1.0.0) |
 | **[CHANGELOG.md](CHANGELOG.md)** | What actually shipped per version |
-| **[docs/plan-0.7.x.md](docs/plan-0.7.x.md) … [plan-1.1.x.md](docs/plan-1.1.x.md) · [plan-1.1.1.md](docs/plan-1.1.1.md) · [plan-1.2.x.md](docs/plan-1.2.x.md)** | Implementation checklists per band |
+| **[docs/plan-0.7.x.md](docs/plan-0.7.x.md) … [plan-1.1.x.md](docs/plan-1.1.x.md) · [plan-1.1.1.md](docs/plan-1.1.1.md) · [plan-1.2.x.md](docs/plan-1.2.x.md) · [plan-1.3.x.md](docs/plan-1.3.x.md)** | Implementation checklists per band |
 | **[docs/use-cases.md](docs/use-cases.md)** | Operator scenario matrix (single/multi DB, K8s, credentials) |
 | **[docs/compare.md](docs/compare.md)** | pgwd vs postgres_exporter, pgwatch, hosted APM, cloud alarms, DIY cron |
 | **[docs/kubernetes-passwords.md](docs/kubernetes-passwords.md)** | K8s credentials + DISCOVER migration |

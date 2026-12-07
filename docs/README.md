@@ -6,7 +6,7 @@
 
 **Brand:** [`logo.svg`](./logo.svg) / [`logo.png`](./logo.png) — hybrid **`pg`** + live status dot (landing favicon uses the same mark).
 
-Release bands from **v0.7.0** to **v1.0.0**. Behavior contract: [SPECIFICATIONS.md](../SPECIFICATIONS.md). Release notes: [CHANGELOG.md](../CHANGELOG.md).
+Release bands from **v0.7.0** onward. Behavior contract: [SPECIFICATIONS.md](../SPECIFICATIONS.md). Release notes: [CHANGELOG.md](../CHANGELOG.md).
 
 | Band | Plan | Theme |
 |------|------|--------|
@@ -14,6 +14,10 @@ Release bands from **v0.7.0** to **v1.0.0**. Behavior contract: [SPECIFICATIONS.
 | **0.8.x** | [plan-0.8.x.md](./plan-0.8.x.md) | ✅ v0.8.0 — Syft SBOM, Cosign signing |
 | **0.9.x** | [plan-0.9.x.md](./plan-0.9.x.md) | ✅ v0.9.0 — DISCOVER removal, profiles, collector, operator docs |
 | **1.0.x** | [plan-1.0.x.md](./plan-1.0.x.md) | ✅ v1.0.0 — stable API, compare / upgrade / connection-limits docs |
+| **1.1.x** | [plan-1.1.x.md](./plan-1.1.x.md) | ✅ v1.1.0 — PagerDuty dedup/resolve, threshold latch |
+| **1.1.1** | [plan-1.1.1.md](./plan-1.1.1.md) | ✅ v1.1.1 — contract repair leftover after the Go/`x/net` patch |
+| **1.2.x** | [plan-1.2.x.md](./plan-1.2.x.md) | 🚧 1.2.3 patch on `develop`; KnownFields, hysteresis, secret-safe `-h` |
+| **1.3.x** | [plan-1.3.x.md](./plan-1.3.x.md) | 📋 leftover 1.2.3 oracles, issues #78–#91, anti-yank release gates |
 
 ## Upgrading
 

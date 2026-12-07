@@ -6,6 +6,8 @@
 
 **Goal:** Automate dependency and Actions updates; make config parsing fail honestly; harden optional HTTP server timeouts; sync public packaging/docs one-liners and man/README drift left after 1.1.x.
 
+**Follow-on:** 1.2.3 landed KnownFields and the short reliability patch. Honest `PGWD_*` parse, leftover docs, and anti-yank gates stay in [plan-1.3.x.md](./plan-1.3.x.md). The 1.2.3 version-cut PR must not mix that 1.3 inventory with `VERSION`.
+
 **Architecture:** (1) GitHub Dependabot for `gomod` and `github-actions` with grouped PRs. (2) Strict YAML (`KnownFields`) and non-silent env int/duration parse. (3) Log store errors that today are discarded with `_` on hysteresis/resolution paths. (4) `http.Server` timeouts. (5) Docs/OCI/nfpm/Homebrew describe all five notifiers; README image details match distroless.
 
 **Tech Stack:** Existing Go module; GitHub Dependabot; no new runtime dependencies required.
@@ -140,7 +142,8 @@
 ## Success criteria
 
 - [ ] Dependabot config merged; first PR cadence possible
-- [ ] Unknown YAML keys fail load; bad env ints do not silently become `0`
+- [ ] Unknown YAML keys fail load
+- [ ] Bad env ints do not silently become `0` → [plan-1.3.x.md](./plan-1.3.x.md) (#78)
 - [ ] HTTP metrics server has header timeout
 - [ ] Public one-liners and README/man match distroless + five notifiers
 - [ ] Tag `v1.2.0`
