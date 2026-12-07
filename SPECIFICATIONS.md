@@ -275,6 +275,7 @@ All config keys map to `PGWD_<UPPER_SNAKE>` equivalents. Notifier env vars:
 
 ### Validation rules
 
+- Unknown YAML keys fail config load.
 - At least one notifier (Slack, Loki, kube-loki, PagerDuty, Teams, or generic webhook) OR `-dry-run` must be configured (or config validation fails).
 - PagerDuty enabled (or routing key set) → `routing_key` required.
 - Teams enabled (or webhook URL set) → `webhook_url` required.
@@ -623,6 +624,8 @@ testing/
   platforms/            — Ansible roles/playbooks for platform tests
 ```
 
+Unknown YAML keys fail config load. Copy-paste only keys listed in this document.
+
 ## 15. Configuration examples
 
 Ready-to-use YAML profiles: [`contrib/profiles/`](../contrib/profiles/) (`minimal-slack`, `daemon-loki`, `kube-prod`, `multi-db`).
@@ -630,28 +633,30 @@ Ready-to-use YAML profiles: [`contrib/profiles/`](../contrib/profiles/) (`minima
 ### Minimal one-shot with Slack
 
 ```yaml
-db:
-  url: "postgres://user:pass@localhost:5432/mydb"
 client: "prod-db"
+databases:
+  - url: "postgres://user:pass@localhost:5432/mydb"
 notifications:
   slack:
-    webhook_url: "https://hooks.slack.com/services/…"
+    webhook: "https://hooks.slack.com/services/…"
 ```
 
 ### Daemon with level mode and Loki
 
 ```yaml
 client: "prod-db"
-db:
-  threshold_levels: "70,85,95"
-  long_query_min_seconds: 300
-  long_query_cooldown_seconds: 1800
 interval: 30
 sqlite:
   path: "/var/lib/pgwd/pgwd.db"
+databases:
+  - url: "postgres://user:pass@localhost:5432/mydb"
+    threshold:
+      levels: "70,85,95"
+    long_query_min_seconds: 300
+    long_query_cooldown_seconds: 1800
 notifications:
   slack:
-    webhook_url: "https://hooks.slack.com/services/…"
+    webhook: "https://hooks.slack.com/services/…"
   loki:
     url: "http://localhost:3100/loki/api/v1/push"
     labels: "app=pgwd,env=prod"
@@ -675,7 +680,7 @@ sqlite:
   path: "/var/lib/pgwd/pgwd.db"
 notifications:
   slack:
-    webhook_url: "https://hooks.slack.com/services/…"
+    webhook: "https://hooks.slack.com/services/…"
 ```
 
 ### Kubernetes outside cluster (port-forward; Secret-backed password)
@@ -693,8 +698,8 @@ client: "kube-db"
 kube:
   postgres: "default/svc/postgres"
   loki: "monitoring/svc/loki"
-db:
-  url: "postgres://postgres:YOUR_PASSWORD@localhost:5432/mydb?sslmode=disable"
+databases:
+  - url: "postgres://postgres:YOUR_PASSWORD@localhost:5432/mydb?sslmode=disable"
 notifications:
   loki:
     labels: "app=pgwd,env=production"
@@ -707,10 +712,11 @@ notifications:
 
 ```yaml
 client: "test-db"
-db:
-  url: "postgres://user:pass@localhost:5432/testdb"
-  threshold_levels: "10,20,30"
 dry_run: true
+databases:
+  - url: "postgres://user:pass@localhost:5432/testdb"
+    threshold:
+      levels: "10,20,30"
 ```
 
 When behavior in this document changes, update **ROADMAP**, **SPEC**, band **plan**, and **CHANGELOG** in the same change set or release.

@@ -145,6 +145,11 @@ func ValidateStale(cfg *config.Config) error {
 	if cfg.ThresholdStale > 0 && cfg.StaleAge <= 0 {
 		return fmt.Errorf("pgwd: when using -db-threshold-stale, -db-stale-age must be > 0 (PGWD_DB_STALE_AGE)")
 	}
+	for i, t := range cfg.Databases {
+		if t.ThresholdStale > 0 && t.StaleAge <= 0 {
+			return fmt.Errorf("pgwd: databases[%d]: when using threshold.stale, stale_age must be > 0", i)
+		}
+	}
 	return nil
 }
 
@@ -260,17 +265,30 @@ func ValidateMetricsStore(cfg *config.Config) error {
 
 // ValidateLongQueryAlerts ensures long-query alerting is only enabled with a metrics store and sane cooldown.
 func ValidateLongQueryAlerts(cfg *config.Config) error {
-	if cfg.LongQueryMinSeconds <= 0 {
+	if err := validateLongQueryFields(cfg.LongQueryMinSeconds, cfg.LongQueryCooldownSeconds, cfg.LongQueryMinCount, cfg, ""); err != nil {
+		return err
+	}
+	for i, t := range cfg.Databases {
+		prefix := fmt.Sprintf("databases[%d]: ", i)
+		if err := validateLongQueryFields(t.LongQueryMinSeconds, t.LongQueryCooldownSeconds, t.LongQueryMinCount, cfg, prefix); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func validateLongQueryFields(minSeconds, cooldown, minCount int, cfg *config.Config, prefix string) error {
+	if minSeconds <= 0 {
 		return nil
 	}
 	if metricsstore.Driver(cfg) == "" {
-		return fmt.Errorf("pgwd: long-query alerts require a metrics store (sqlite.path or metrics_store.driver + metrics_store.dsn) for notification cooldown")
+		return fmt.Errorf("pgwd: %slong-query alerts require a metrics store (sqlite.path or metrics_store.driver + metrics_store.dsn) for notification cooldown", prefix)
 	}
-	if cfg.LongQueryCooldownSeconds <= 0 {
-		return fmt.Errorf("pgwd: long-query alerts require db.long_query_cooldown_seconds > 0 (or omit to use default 3600)")
+	if cooldown <= 0 {
+		return fmt.Errorf("pgwd: %slong-query alerts require long_query_cooldown_seconds > 0 (or omit to use default 3600)", prefix)
 	}
-	if cfg.LongQueryMinCount <= 0 {
-		return fmt.Errorf("pgwd: long-query alerts require db.long_query_min_count > 0 (or omit to use default 1)")
+	if minCount <= 0 {
+		return fmt.Errorf("pgwd: %slong-query alerts require long_query_min_count > 0 (or omit to use default 1)", prefix)
 	}
 	return nil
 }

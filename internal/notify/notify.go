@@ -23,6 +23,9 @@ type Event struct {
 	Client    string
 	Namespace string
 	Database  string // database name from connection URL (e.g. for non-Kube runs)
+	// DedupClass is the PagerDuty problem class to resolve ("connect" or "connections").
+	// Empty means connections. Set on resolution so connect_failure incidents close.
+	DedupClass string
 }
 
 // Sender can send an event to a destination (Slack, Loki).

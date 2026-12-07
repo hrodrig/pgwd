@@ -96,6 +96,7 @@ func TestValidateStale(t *testing.T) {
 		{"no stale threshold", &config.Config{}, false, ""},
 		{"stale with age", &config.Config{ThresholdStale: 5, StaleAge: 60}, false, ""},
 		{"stale without age", &config.Config{ThresholdStale: 5, StaleAge: 0}, true, "db-stale-age must be > 0"},
+		{"databases stale without age", &config.Config{Databases: []config.DatabaseTarget{{URL: "postgres://x", ThresholdStale: 2}}}, true, "databases[0]"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

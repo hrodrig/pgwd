@@ -206,7 +206,7 @@ curl -s "http://localhost:3100/loki/api/v1/query_range?query={app=\"pgwd\",names
 
 ## E2E Kubernetes (kind)
 
-Validates pgwd with `-kube-postgres` and `-kube-loki` against a real cluster. Creates a kind cluster, deploys 3 Postgres (pgwd, analytics, replica) and Loki, runs `pgwd -dry-run` (single DB via kube), `pgwd -config` with `databases:` (multi-DB via port-forward), and `pgwd -kube-loki -force-notification`, then destroys the cluster.
+Validates pgwd with `-kube-postgres` and `-kube-loki` against a real cluster. Creates a kind cluster, deploys 3 Postgres (pgwd, analytics, replica) and Loki, runs `pgwd -dry-run` (single DB via kube), `pgwd -config` with `databases:` (multi-DB via port-forward), `pgwd -kube-loki -force-notification`, and YAML `databases:` plus `kube.loki` without `kube.postgres`, then destroys the cluster.
 
 **Requires:** kind, kubectl, docker.
 

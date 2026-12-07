@@ -6,7 +6,7 @@
 
 **Brand:** [`logo.svg`](./logo.svg) / [`logo.png`](./logo.png) — hybrid **`pg`** + live status dot (landing favicon uses the same mark).
 
-Release bands from **v0.7.0** to **v1.0.0**. Behavior contract: [SPECIFICATIONS.md](../SPECIFICATIONS.md). Release notes: [CHANGELOG.md](../CHANGELOG.md).
+Release bands from **v0.7.0** onward. Behavior contract: [SPECIFICATIONS.md](../SPECIFICATIONS.md). Release notes: [CHANGELOG.md](../CHANGELOG.md).
 
 | Band | Plan | Theme |
 |------|------|--------|
@@ -14,6 +14,10 @@ Release bands from **v0.7.0** to **v1.0.0**. Behavior contract: [SPECIFICATIONS.
 | **0.8.x** | [plan-0.8.x.md](./plan-0.8.x.md) | ✅ v0.8.0 — Syft SBOM, Cosign signing |
 | **0.9.x** | [plan-0.9.x.md](./plan-0.9.x.md) | ✅ v0.9.0 — DISCOVER removal, profiles, collector, operator docs |
 | **1.0.x** | [plan-1.0.x.md](./plan-1.0.x.md) | ✅ v1.0.0 — stable API, compare / upgrade / connection-limits docs |
+| **1.1.x** | [plan-1.1.x.md](./plan-1.1.x.md) | ✅ v1.1.0 — PagerDuty dedup/resolve, threshold latch |
+| **1.1.1** | [plan-1.1.1.md](./plan-1.1.1.md) | ✅ v1.1.1 — contract repair leftover after the Go/`x/net` patch |
+| **1.2.x** | [plan-1.2.x.md](./plan-1.2.x.md) | ✅ v1.2.3 — KnownFields, hysteresis, secret-safe `-h`, kube.loki YAML |
+| **1.3.x** | [plan-1.3.x.md](./plan-1.3.x.md) | 📋 leftover 1.2.3 oracles, issues #78–#91, anti-yank release gates |
 
 ## Upgrading
 
@@ -65,20 +69,20 @@ Diagrams are audited against the code; see [AUDIT.md](./sequence/AUDIT.md) for t
 
 ## Terminal demo (VHS)
 
-A [VHS](https://github.com/charmbracelet/vhs) tape records a short terminal demo of pgwd (help, version, optional dry-run).
+A [VHS](https://github.com/charmbracelet/vhs) tape records a short terminal demo of pgwd (install, help, version, sample config, missing DB URL). The tape sets a green `$` prompt and keeps typed commands green (`PS1` / `PS0`). Recorded output must stay on canonical package paths (`/etc/pgwd`, `/var/lib/pgwd`); do not show `$HOME` or other machine-local paths.
 
 ### Prerequisites
 
 - [VHS](https://github.com/charmbracelet/vhs): `brew install vhs` (or see project install docs)
-- pgwd binary on `PATH`: run `make install` from repo root (installs to `$GOBIN`, default `$HOME/go/bin`)
+- Go toolchain and `make`. The tape runs `make install` (binary to `$GOBIN`, default `$HOME/go/bin`).
 
 ### Render the demo
 
-From the **repository root**, run **both** lines below. **Do not** run `vhs docs/demo.tape` alone from an interactive **zsh** session (with Oh My Zsh or custom prompts): VHS inherits that shell and the recording can break (`git_prompt_info: command not found`, garbled prompt, wrong `PATH`).
+From the **repository root**. **Do not** run `vhs docs/demo.tape` alone from an interactive **zsh** session (with Oh My Zsh or custom prompts): VHS inherits that shell and the recording can break (`git_prompt_info: command not found`, garbled prompt, wrong `PATH`). Prepend `GOPATH/bin` so a stale binary on `PATH` does not shadow the VERSION-built `pgwd`.
 
 ```bash
 make install
-bash -c "vhs docs/demo.tape"
+PATH="$(go env GOPATH)/bin:$PATH" bash -c "vhs docs/demo.tape"
 ```
 
 Wrapping VHS in **`bash -c "..."`** starts a clean bash subshell for the recorder, matching `Set Shell "bash"` inside the tape. This is the same command required when **`VERSION` changes** before release (see `.cursor/rules/release-tests.mdc`).
@@ -92,4 +96,4 @@ Output is written to `docs/demo.gif` (or the path set by `Output` in the tape). 
 
 ### Prompt / Oh My Zsh issues
 
-Symptoms: `git_prompt_info: command not found`, broken prompt in the GIF, or wrong pgwd binary. Fix: use the exact **two-command** flow in [Render the demo](#render-the-demo) (`make install` then `bash -c "vhs docs/demo.tape"`); do not invoke `vhs` directly from an interactive zsh.
+Symptoms: `git_prompt_info: command not found`, broken prompt in the GIF, or wrong pgwd binary. Fix: use the exact flow in [Render the demo](#render-the-demo) (`make install` then `PATH="$(go env GOPATH)/bin:$PATH" bash -c "vhs docs/demo.tape"`); do not invoke `vhs` directly from an interactive zsh.

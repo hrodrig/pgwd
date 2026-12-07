@@ -374,7 +374,11 @@ func ApplyHysteresisFilter(ctx context.Context, st store.MetricsStorer, cfg *con
 	if st == nil || cfg.ConfirmAlert <= 1 || state == "ok" {
 		return events
 	}
-	last, _ := st.LastStates(ctx, client, cluster, db, cfg.ConfirmAlert-1)
+	last, err := st.LastStates(ctx, client, cluster, db, cfg.ConfirmAlert-1)
+	if err != nil {
+		log.Printf("hysteresis LastStates: %v", err)
+		return events
+	}
 	if len(last) >= cfg.ConfirmAlert-1 && checker.AllStringsEqual(last, state) {
 		return events
 	}
@@ -479,7 +483,11 @@ func TrySendResolutionNotification(ctx context.Context, st store.MetricsStorer, 
 	if st == nil || cfg.ConfirmOk < 1 {
 		return false
 	}
-	last, _ := st.LastStates(ctx, client, cluster, db, cfg.ConfirmOk+1)
+	last, err := st.LastStates(ctx, client, cluster, db, cfg.ConfirmOk+1)
+	if err != nil {
+		log.Printf("resolution LastStates: %v", err)
+		return false
+	}
 	if len(last) < cfg.ConfirmOk+1 {
 		return false
 	}
@@ -502,6 +510,7 @@ func TrySendResolutionNotification(ctx context.Context, st store.MetricsStorer, 
 		Client:         client,
 		Namespace:      ns,
 		Database:       db,
+		DedupClass:     pagerDutyResolveClass(last[cfg.ConfirmOk]),
 	}
 	_, failed := SendEvents(ctx, senders, cfg, []notify.Event{ev})
 	return failed
@@ -524,13 +533,40 @@ func previousFiringState(ctx context.Context, st store.MetricsStorer, client, cl
 	return last[0]
 }
 
+// firstConfirmedTick is true on the first tick where confirm_alert is satisfied.
+// Observed state is persisted every tick, so the firing latch must not treat
+// unsent hysteresis ticks as an already-notified incident.
+func firstConfirmedTick(ctx context.Context, st store.MetricsStorer, cfg *config.Config, client, cluster, db, state string) bool {
+	if st == nil || cfg == nil || cfg.ConfirmAlert <= 1 || state == "" || state == "ok" {
+		return false
+	}
+	hist, err := st.LastStates(ctx, client, cluster, db, cfg.ConfirmAlert)
+	if err != nil {
+		return false
+	}
+	if len(hist) < cfg.ConfirmAlert {
+		return true
+	}
+	return hist[cfg.ConfirmAlert-1] != state
+}
+
+func pagerDutyResolveClass(prevState string) string {
+	if prevState == "connect_failure" {
+		return "connect"
+	}
+	return "connections"
+}
+
 func filterCheckEvents(ctx context.Context, st store.MetricsStorer, cfg *config.Config, client, cluster, db, memPrev string, events []notify.Event) (filtered []notify.Event, state, thr, nextMemPrev string) {
-	statePre, _ := checker.StateAndThresholdFromEvents(events)
-	events = ApplyHysteresisFilter(ctx, st, cfg, client, cluster, db, statePre, events)
-	events = ApplyLongQueryCooldownFilter(ctx, st, cfg, client, cluster, db, events)
-	// Persist actual check severity before the firing latch drops duplicate alerts.
+	// Persist observed severity, not the post-hysteresis send list. Otherwise
+	// confirm_alert > 1 stores "ok" while the database is still unhealthy.
 	state, thr = checker.StateAndThresholdFromEvents(events)
+	events = ApplyHysteresisFilter(ctx, st, cfg, client, cluster, db, state, events)
+	events = ApplyLongQueryCooldownFilter(ctx, st, cfg, client, cluster, db, events)
 	prev := previousFiringState(ctx, st, client, cluster, db, memPrev)
+	if firstConfirmedTick(ctx, st, cfg, client, cluster, db, state) {
+		prev = ""
+	}
 	filtered = ApplyFiringRepeatFilter(cfg, prev, events)
 	return filtered, state, thr, state
 }

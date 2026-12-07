@@ -6,6 +6,41 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Releas
 
 ## [Unreleased]
 
+## [1.2.3] - 2026-12-07
+
+Short audit patch after v1.2.2: hysteresis persist, secret-safe `-h`, `kube.loki` with YAML `databases:`, config path, package prerm, and KnownFields.
+
+### Fixed
+
+- **Hysteresis:** `confirm_alert > 1` with a metrics store now persists the observed check state, so consecutive unhealthy ticks confirm and send threshold alerts (#63).
+- **CLI help:** `-h` and invalid flags no longer print webhook URLs, tokens, routing keys, HMAC secrets, or database URLs loaded from config (#64).
+- **kube.loki:** YAML `databases:` no longer skips Loki port-forward when `kube.loki` is set (#65).
+- **Per-database long_query / stale:** omitted `long_query_min_count` / cooldown get documented defaults; `threshold.stale` without `stale_age` is rejected per databases entry (#66).
+- **Config path:** `-config=/path` and `--config=/path` load the named file; CLI `-config` overrides `PGWD_CONFIG`. An explicit missing path fails startup (#67).
+- **Connect failure delivery:** notify and store persist use a fresh timeout if the check context already expired (#68).
+- **Hysteresis store errors:** `LastStates` failures are logged and do not suppress threshold alerts (#69).
+- **Packages:** Debian/RPM prerm stops and disables units only on full removal, not on upgrade (#70).
+- **`/metrics`:** 500 responses use a generic body instead of the raw store error (#71).
+- **Update check:** official builds whose `Version` includes a `v` prefix can detect a newer GitHub release (#74).
+- **PagerDuty:** resolution after `connect_failure` / `too_many_clients` resolves the `:connect` incident (#75).
+
+### Changed
+
+- **YAML:** unknown keys fail config load (`KnownFields`) (#76).
+- **HTTP `/metrics`:** `WriteTimeout` and `MaxHeaderBytes` on the optional server (#72).
+- **CI:** lint job runs `make check-x-net-pin` and pins `gocyclo` to the Makefile version (#73).
+- **Dependabot:** `k8s.io/*` module updates are grouped (#77).
+
+### Tests
+
+- **Hysteresis cycle:** `confirm_alert: 2` with a real sqlite store sends on the second unhealthy tick and keeps the observed severity in the store (#63).
+- **E2E kube:** kind now runs YAML `databases:` plus `kube.loki` without `kube.postgres` and requires the Loki stream (#65).
+
+### Docs
+
+- **VHS demo:** green prompt and typed commands (same tape style as gghstats); regenerate with `GOPATH/bin` first on `PATH`. Sample config in the GIF uses canonical `/etc/pgwd` and `/var/lib/pgwd` paths.
+- **Roadmap:** remaining audit items (#78–#91), 1.2.3 leftover oracles, and anti-yank release gates are listed in [docs/plan-1.3.x.md](docs/plan-1.3.x.md) so the 1.2.3 version cut does not drop them.
+
 ## [1.2.2] - 2026-11-25
 
 Dependency refresh after v1.2.1: Go modules and GitHub Actions bumps validated on `develop` (local + CI). No operator-facing behavior changes.
@@ -590,7 +625,8 @@ Pre-1.0 security and operator polish: removes insecure Kubernetes password disco
 
 ---
 
-[Unreleased]: https://github.com/hrodrig/pgwd/compare/v1.2.2...HEAD
+[Unreleased]: https://github.com/hrodrig/pgwd/compare/v1.2.3...HEAD
+[1.2.3]: https://github.com/hrodrig/pgwd/compare/v1.2.2...v1.2.3
 [1.2.2]: https://github.com/hrodrig/pgwd/compare/v1.2.1...v1.2.2
 [1.2.1]: https://github.com/hrodrig/pgwd/compare/v1.2.0...v1.2.1
 [1.2.0]: https://github.com/hrodrig/pgwd/compare/v1.1.1...v1.2.0
