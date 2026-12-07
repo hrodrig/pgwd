@@ -16,7 +16,7 @@ Release bands from **v0.7.0** onward. Behavior contract: [SPECIFICATIONS.md](../
 | **1.0.x** | [plan-1.0.x.md](./plan-1.0.x.md) | ✅ v1.0.0 — stable API, compare / upgrade / connection-limits docs |
 | **1.1.x** | [plan-1.1.x.md](./plan-1.1.x.md) | ✅ v1.1.0 — PagerDuty dedup/resolve, threshold latch |
 | **1.1.1** | [plan-1.1.1.md](./plan-1.1.1.md) | ✅ v1.1.1 — contract repair leftover after the Go/`x/net` patch |
-| **1.2.x** | [plan-1.2.x.md](./plan-1.2.x.md) | 🚧 1.2.3 patch on `develop`; KnownFields, hysteresis, secret-safe `-h` |
+| **1.2.x** | [plan-1.2.x.md](./plan-1.2.x.md) | ✅ v1.2.3 — KnownFields, hysteresis, secret-safe `-h`, kube.loki YAML |
 | **1.3.x** | [plan-1.3.x.md](./plan-1.3.x.md) | 📋 leftover 1.2.3 oracles, issues #78–#91, anti-yank release gates |
 
 ## Upgrading
