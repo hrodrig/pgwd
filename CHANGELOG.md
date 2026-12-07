@@ -27,6 +27,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Releas
 - **CI:** lint job runs `make check-x-net-pin` and pins `gocyclo` to the Makefile version (#73).
 - **Dependabot:** `k8s.io/*` module updates are grouped (#77).
 
+### Docs
+
+- **VHS demo:** green prompt and typed commands (same tape style as gghstats); regenerate with `GOPATH/bin` first on `PATH`. Sample config in the GIF uses canonical `/etc/pgwd` and `/var/lib/pgwd` paths.
+
 ## [1.2.2] - 2026-11-25
 
 Dependency refresh after v1.2.1: Go modules and GitHub Actions bumps validated on `develop` (local + CI). No operator-facing behavior changes.

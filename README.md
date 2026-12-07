@@ -750,7 +750,7 @@ make release-check
 echo "1.2.2" > VERSION
 # Edit CHANGELOG.md: move [Unreleased] items into [1.2.2], update compare links
 # Regenerate docs/demo.gif so embedded version matches (from repo root):
-make install && bash -c "vhs docs/demo.tape"
+make install && PATH="$(go env GOPATH)/bin:$PATH" bash -c "vhs docs/demo.tape"
 # Update contrib/man/man1/pgwd.1 — .TH date and version (see man-page-sync rule)
 git add VERSION CHANGELOG.md README.md docs/demo.gif contrib/man/man1/pgwd.1  # README badge if needed
 git commit -m "Release 1.2.2"

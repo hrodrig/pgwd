@@ -57,7 +57,7 @@ Context and instructions for AI coding agents working on **pgwd** (Postgres Watc
 - `internal/postgres/` — pool, stats, stale count, max_connections.
 - `internal/notify/` — Slack, Loki, PagerDuty, Teams, generic webhook senders; shared HTTP retry
 - `internal/kube/` — Kubernetes port-forward (client-go), pod resolution; legacy password discovery via `pods/exec` (**deprecated**, removed 0.9.x).
-- `docs/` — sequence diagrams (Mermaid), VHS demo tape (`docs/demo.tape` → `docs/demo.gif`). Regenerate after **`VERSION` changes:** `make install && bash -c "vhs docs/demo.tape"` from repo root (use `bash -c` so zsh/Oh My Zsh does not break recording — see `docs/README.md`).
+- `docs/` — sequence diagrams (Mermaid), VHS demo tape (`docs/demo.tape` → `docs/demo.gif`). Regenerate after **`VERSION` changes:** `make install && PATH="$(go env GOPATH)/bin:$PATH" bash -c "vhs docs/demo.tape"` from repo root (use `bash -c` so zsh/Oh My Zsh does not break recording — see `docs/README.md`).
 - `contrib/systemd/` — systemd units (daemon, timer, one-shot).
 - `contrib/HELM.md` — pointer to the Helm chart in **pgwd-selfhosted** (this repo does not ship the chart).
 - `contrib/k8s/README.md` — Kubernetes deployment notes (raw manifests); Helm lives in pgwd-selfhosted.
