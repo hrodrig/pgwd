@@ -595,7 +595,7 @@ Requires an active metrics store (sqlite.path or metrics_store.driver+dsn).
 | NetBSD | `.tar.gz` + rc.d | |
 | DragonFly BSD | `.tar.gz` + rc.d | |
 | illumos/Solaris | `.tar.gz` + SMF manifest | |
-| Docker | `ghcr.io/hrodrig/pgwd` | Alpine, non-root, multi-arch (amd64 + arm64) |
+| Docker | `ghcr.io/hrodrig/pgwd` | distroless/static-debian13:nonroot, multi-arch (amd64 + arm64) |
 
 Helm chart and in-cluster deployment manifests maintained in **[pgwd-selfhosted](https://github.com/hrodrig/pgwd-selfhosted)**; see `contrib/HELM.md` and `contrib/k8s/README.md`.
 
@@ -607,7 +607,7 @@ internal/
   checker/              — Threshold logic, event collection, state derivation
   config/               — Config load (file, env, CLI)
   httpsrv/              — HTTP server (metrics, health)
-  kube/                 — Kubernetes port-forward (client-go); legacy password discovery via pods/exec (deprecated, 0.9.x)
+  kube/                 — Kubernetes port-forward (client-go); DISCOVER/pods/exec password discovery removed in 0.9.x
   metricsexport/        — CSV export
   metricsstore/         — Backend selection for metrics store
   notify/               — Slack, Loki, PagerDuty, Teams, generic webhook senders (Sender interface)
