@@ -416,17 +416,27 @@ func Run() {
 	maybeLogConfigTrace(&cfg, configPath, loaded, len(os.Args) > 1)
 
 	prevStates := make([]string, len(targets))
-	connectFails := 0
-	for i, t := range targets {
-		if runOneTarget(ctx, t, &cfg, senders, st, targets, &prevStates[i]) {
-			connectFails++
-		}
-	}
+	connectFails := runAllTargetsOnce(ctx, &cfg, senders, st, targets, prevStates)
 	if cfg.Interval <= 0 {
 		exitIfOneShotAllConnectFailed(&cfg, targets, connectFails)
 		return
 	}
 	runTickerLoop(ctx, &cfg, senders, st, targets, prevStates)
+}
+
+// runAllTargetsOnce runs one check per target and returns how many failed to connect.
+func runAllTargetsOnce(ctx context.Context, cfg *config.Config, senders []notify.Sender, st store.MetricsStorer, targets []config.DatabaseTarget, prevStates []string) int {
+	connectFails := 0
+	for i, t := range targets {
+		var memPrev *string
+		if i < len(prevStates) {
+			memPrev = &prevStates[i]
+		}
+		if runOneTarget(ctx, t, cfg, senders, st, targets, memPrev) {
+			connectFails++
+		}
+	}
+	return connectFails
 }
 
 // loadAndParseConfig reads YAML (if present), applies defaults and env, parses CLI
@@ -646,13 +656,7 @@ func runTickerLoop(ctx context.Context, cfg *config.Config, senders []notify.Sen
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			for i, t := range targets {
-				var memPrev *string
-				if i < len(prevStates) {
-					memPrev = &prevStates[i]
-				}
-				_ = runOneTarget(ctx, t, cfg, senders, st, targets, memPrev)
-			}
+			_ = runAllTargetsOnce(ctx, cfg, senders, st, targets, prevStates)
 		}
 	}
 }

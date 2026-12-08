@@ -16,7 +16,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Releas
 
 ### Changed
 
-- **CI:** **Patch coverage gate (≥80%)** fails the workflow when changed coverable Go statements are below 80% (`tools/coverpatch`; required in branch rulesets). Project total stays gated by `make cover-check`. Codecov upload + `codecov.yml` remain for PR comments/UI (GitHub `codecov/patch` status is not relied on as a merge gate).
+- **CI:** **Patch coverage gate (≥80%)** fails the workflow when changed coverable Go lines are below 80% (`tools/coverpatch`; required in branch rulesets). Counts changed lines that appear in the coverprofile (not whole-function `NumStmt`). Project total stays gated by `make cover-check`. Codecov upload + `codecov.yml` remain for PR comments/UI.
 
 ### Docs
 

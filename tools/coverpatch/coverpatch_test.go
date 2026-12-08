@@ -61,12 +61,28 @@ func TestEvaluate_patchPct(t *testing.T) {
 		"internal/foo/bar.go": {11: {}, 12: {}, 20: {}, 99: {}},
 	}
 	res := Evaluate(profile, changed)
-	// block 11–12 (2 stmts covered) + block 20 (1 stmt uncovered); line 99 ignored
+	// lines 11–12 covered, 20 uncovered; 99 not in profile → not coverable
 	if res.Coverable != 3 || res.Covered != 2 {
 		t.Fatalf("got %+v", res)
 	}
 	if pct := res.Pct(); pct < 66.6 || pct > 66.7 {
 		t.Fatalf("pct=%v", pct)
+	}
+}
+
+func TestEvaluate_oneLineInLargeUncoveredBlock(t *testing.T) {
+	// Changing one line inside a large untested function must cost 1, not NumStmt.
+	profile := map[string][]Block{
+		"internal/cli/cli.go": {
+			{StartLine: 100, EndLine: 200, NumStmt: 53, Count: 0},
+		},
+	}
+	changed := map[string]map[int]struct{}{
+		"internal/cli/cli.go": {157: {}},
+	}
+	res := Evaluate(profile, changed)
+	if res.Coverable != 1 || res.Covered != 0 {
+		t.Fatalf("got %+v", res)
 	}
 }
 
