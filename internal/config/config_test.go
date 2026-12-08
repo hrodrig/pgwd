@@ -1156,3 +1156,63 @@ func TestDatabaseNameFromURL(t *testing.T) {
 		})
 	}
 }
+
+func TestApplyVisitedThresholdFlags(t *testing.T) {
+	c := Config{
+		ThresholdIdle:           99,
+		ThresholdStale:          7,
+		StaleAge:                600,
+		ThresholdLevels:         "10,20,30",
+		DefaultThresholdPercent: 50,
+		Databases: []DatabaseTarget{{
+			URL:                     "postgres://a/db",
+			ThresholdIdle:           1,
+			ThresholdStale:          1,
+			StaleAge:                100,
+			ThresholdLevels:         "70,80,90",
+			DefaultThresholdPercent: 80,
+		}, {
+			URL:             "postgres://b/db",
+			ThresholdLevels: "75,85,95",
+		}},
+	}
+	c.ApplyVisitedThresholdFlags(map[string]struct{}{
+		"db-threshold-levels":          {},
+		"db-threshold-idle":            {},
+		"db-threshold-stale":           {},
+		"db-stale-age":                 {},
+		"db-default-threshold-percent": {},
+	})
+	if c.Databases[0].ThresholdLevels != "10,20,30" || c.Databases[1].ThresholdLevels != "10,20,30" {
+		t.Fatalf("levels not overridden: %#v %#v", c.Databases[0].ThresholdLevels, c.Databases[1].ThresholdLevels)
+	}
+	if c.Databases[0].ThresholdIdle != 99 || c.Databases[1].ThresholdIdle != 99 {
+		t.Fatalf("idle not overridden: %d %d", c.Databases[0].ThresholdIdle, c.Databases[1].ThresholdIdle)
+	}
+	if c.Databases[0].ThresholdStale != 7 || c.Databases[0].StaleAge != 600 {
+		t.Fatalf("stale/age not overridden: stale=%d age=%d", c.Databases[0].ThresholdStale, c.Databases[0].StaleAge)
+	}
+	if c.Databases[0].DefaultThresholdPercent != 50 {
+		t.Fatalf("percent not overridden: %d", c.Databases[0].DefaultThresholdPercent)
+	}
+
+	tgt := c.ConfigForTarget(c.Databases[0])
+	if tgt.ThresholdLevels != "10,20,30" || tgt.ThresholdIdle != 99 {
+		t.Fatalf("ConfigForTarget: levels=%q idle=%d", tgt.ThresholdLevels, tgt.ThresholdIdle)
+	}
+
+	c.KubePostgres = "ns/svc/pg"
+	c.PromoteSingleDatabaseForKube()
+	if c.ThresholdLevels != "10,20,30" || c.ThresholdIdle != 99 {
+		t.Fatalf("Promote after CLI override: levels=%q idle=%d", c.ThresholdLevels, c.ThresholdIdle)
+	}
+}
+
+func TestApplyVisitedThresholdFlags_noop(t *testing.T) {
+	c := Config{Databases: []DatabaseTarget{{ThresholdLevels: "70,80,90"}}}
+	c.ApplyVisitedThresholdFlags(nil)
+	c.ApplyVisitedThresholdFlags(map[string]struct{}{"interval": {}})
+	if c.Databases[0].ThresholdLevels != "70,80,90" {
+		t.Fatal("want unchanged")
+	}
+}
