@@ -197,6 +197,17 @@ func TestSetupHTTPIfConfigured_disabled(t *testing.T) {
 	cleanup()
 }
 
+func TestMaybeApplyPledge(t *testing.T) {
+	maybeApplyPledge(nil)
+	maybeApplyPledge(&config.Config{})
+	maybeApplyPledge(&config.Config{KubePostgres: "default/svc/postgres"})
+	maybeApplyPledge(&config.Config{KubeLoki: "observability/svc/loki"})
+	maybeApplyPledge(&config.Config{
+		KubePostgres: "default/svc/postgres",
+		KubeLoki:     "observability/svc/loki",
+	})
+}
+
 func TestPrintVersion_smoke(t *testing.T) {
 	SetBuildInfo("0.7.0-test", "abc", "2026-07-03", "develop")
 	printVersion()
