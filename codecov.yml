@@ -1,10 +1,8 @@
 # Codecov: patch coverage is a merge gate (see protect-develop / protect-main).
 # Project total remains gated in CI by `make cover-check` (≥80% library packages).
-codecov:
-  require_ci_to_pass: true
-  notify:
-    wait_for_ci: true
-
+#
+# Do not set notify.wait_for_ci / require_ci_to_pass: third-party check suites
+# (Cursor, Devin, …) often stay "queued" forever and would block codecov/patch.
 coverage:
   status:
     project:
