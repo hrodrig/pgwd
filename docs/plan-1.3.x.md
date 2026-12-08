@@ -182,9 +182,9 @@ Checkboxes are the 1.3 implementation list. Track A oracles may land before `v1.
 
 ### Task 6: Store concurrency (#84)
 
-- [ ] WAL + busy timeout
-- [ ] Deterministic LastStates order
-- [ ] Concurrent scrape + insert test
+- [x] WAL + busy timeout
+- [x] Deterministic LastStates order
+- [x] Concurrent scrape + insert test
 
 ### Task 7: Daemon exit contract (#85, #86)
 
