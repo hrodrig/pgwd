@@ -9,6 +9,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Releas
 ### Fixed
 
 - **Env parse:** set but unparseable `PGWD_*` ints/bools/durations/JSON maps fail startup instead of silently becoming zero/false (e.g. `PGWD_INTERVAL=abc` no longer becomes one-shot). Booleans accept `on`/`off` (#78).
+- **threshold.levels:** non-empty malformed lists (root or `databases[]`) are rejected at validation before the first check (#88).
 
 ## [1.2.4] - 2026-12-07
 

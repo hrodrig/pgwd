@@ -35,6 +35,9 @@ func Validate(cfg *config.Config) error {
 	if err := ValidateStale(cfg); err != nil {
 		return err
 	}
+	if err := ValidateThresholdLevels(cfg); err != nil {
+		return err
+	}
 	if err := ValidateNotifiers(cfg); err != nil {
 		return err
 	}
@@ -136,6 +139,20 @@ func ValidateDBURL(cfg *config.Config) error {
 	}
 	if cfg.DBURL == "" {
 		return fmt.Errorf("pgwd: missing database URL: set PGWD_DB_URL or -db-url")
+	}
+	return nil
+}
+
+// ValidateThresholdLevels rejects non-empty but malformed threshold.levels
+// (root and per-databases entry) so startup fails before the first check.
+func ValidateThresholdLevels(cfg *config.Config) error {
+	if config.ThresholdLevelsSetButInvalid(cfg.ThresholdLevels) {
+		return fmt.Errorf("pgwd: invalid threshold.levels %q; need at least 3 ascending integers from 1 to 100 (e.g. 75,85,95)", cfg.ThresholdLevels)
+	}
+	for i, t := range cfg.Databases {
+		if config.ThresholdLevelsSetButInvalid(t.ThresholdLevels) {
+			return fmt.Errorf("pgwd: databases[%d]: invalid threshold.levels %q; need at least 3 ascending integers from 1 to 100 (e.g. 75,85,95)", i, t.ThresholdLevels)
+		}
 	}
 	return nil
 }

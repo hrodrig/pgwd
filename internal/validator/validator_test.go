@@ -9,6 +9,33 @@ import (
 	"github.com/hrodrig/pgwd/internal/config"
 )
 
+func TestValidateThresholdLevels(t *testing.T) {
+	tests := []struct {
+		name     string
+		cfg      *config.Config
+		wantErr  bool
+		contains string
+	}{
+		{"empty ok", &config.Config{}, false, ""},
+		{"valid root", &config.Config{ThresholdLevels: "75,85,95"}, false, ""},
+		{"invalid root", &config.Config{ThresholdLevels: "banana"}, true, "invalid threshold.levels"},
+		{"too few", &config.Config{ThresholdLevels: "75,85"}, true, "invalid threshold.levels"},
+		{"valid databases entry", &config.Config{Databases: []config.DatabaseTarget{{ThresholdLevels: "70,80,90"}}}, false, ""},
+		{"invalid databases entry", &config.Config{Databases: []config.DatabaseTarget{{ThresholdLevels: "nope"}}}, true, "databases[0]"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := ValidateThresholdLevels(tt.cfg)
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("ValidateThresholdLevels() error = %v, wantErr %v", err, tt.wantErr)
+			}
+			if err != nil && tt.contains != "" && !strings.Contains(err.Error(), tt.contains) {
+				t.Fatalf("error = %v, want substring %q", err, tt.contains)
+			}
+		})
+	}
+}
+
 func TestValidateDatabases(t *testing.T) {
 	tests := []struct {
 		name     string
