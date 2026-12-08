@@ -107,13 +107,19 @@ main() {
   _download "${_tmpdir}/checksums.txt" "${_checksums_url}"
 
   # Fail-closed integrity check against the release checksums file (#82).
+  # Do not use sha256sum --ignore-missing: on Linux it exits 0 when the
+  # artifact is absent from checksums.txt (install without verification).
   (
     cd "${_tmpdir}"
     mv -f "archive.${_ext}" "${_name}.${_ext}"
+    _sum_line=$(grep " ${_name}.${_ext}\$" checksums.txt) || {
+      echo "checksum missing for ${_name}.${_ext} in checksums.txt" >&2
+      exit 1
+    }
     if command -v sha256sum >/dev/null 2>&1; then
-      sha256sum -c checksums.txt --ignore-missing
+      printf '%s\n' "${_sum_line}" | sha256sum -c -
     elif command -v shasum >/dev/null 2>&1; then
-      grep " ${_name}.${_ext}\$" checksums.txt | shasum -a 256 -c -
+      printf '%s\n' "${_sum_line}" | shasum -a 256 -c -
     else
       echo "sha256sum or shasum required to verify download" >&2
       exit 1
