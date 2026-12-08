@@ -1,8 +1,8 @@
 # pgwd roadmap
 
-**Current release:** [v1.2.3](VERSION) · **Branch:** `develop` · **Next:** **1.3.x** leftover oracles, remaining issues **#78–#91**, and anti-yank gates in [plan-1.3.x.md](docs/plan-1.3.x.md)
+**Current release:** [v1.2.4](VERSION) · **Branch:** `develop` · **Next:** **1.3.x** leftover oracles, remaining issues **#78–#91**, and anti-yank gates in [plan-1.3.x.md](docs/plan-1.3.x.md)
 
-**Status (2026-12-07):** **v1.2.3** cut on `develop`. Stable API remains **v1.0.0** (+ additive 1.1+/1.2 keys). Distro packaging continues in **1.x** (not a hard tag gate). Next band is **1.3.x**.
+**Status (2026-12-07):** **v1.2.4** cut on `develop` (supply-chain install/CI pins after **v1.2.3**). Stable API remains **v1.0.0** (+ additive 1.1+/1.2 keys). Distro packaging continues in **1.x** (not a hard tag gate). Next band is **1.3.x**.
 
 This file is the **single roadmap index**. Shipped behavior: [SPECIFICATIONS.md](SPECIFICATIONS.md). Shipped releases: [CHANGELOG.md](CHANGELOG.md). Implementation detail per band: [docs/plan-0.7.x.md](docs/plan-0.7.x.md) → … → [docs/plan-1.1.x.md](docs/plan-1.1.x.md) → [docs/plan-1.1.1.md](docs/plan-1.1.1.md) → [docs/plan-1.2.x.md](docs/plan-1.2.x.md) → [docs/plan-1.3.x.md](docs/plan-1.3.x.md).
 
@@ -28,7 +28,7 @@ flowchart LR
   H --> I["1.2.0 ✅"]
   I --> J["1.2.1 ✅"]
   J --> K["1.2.2 ✅"]
-  K --> L["1.2.3 ✅"]
+  K --> L["1.2.4 ✅"]
 ```
 
 | Band | Status | Target | Theme | Plan |
@@ -45,7 +45,8 @@ flowchart LR
 | **1.2.1** | ✅ Shipped | Nov 2026 | Security/reliability audit hardening (Go 1.27.4, daemon, `/metrics`, notify, kube) | [CHANGELOG](CHANGELOG.md#121---2026-11-24) · [plan-1.2.x.md](docs/plan-1.2.x.md) |
 | **1.2.2** | ✅ Shipped | Nov 2026 | Dependency refresh (pgx, mysql, sqlite3, k8s 0.37.2, Actions) | [CHANGELOG](CHANGELOG.md#122---2026-11-25) |
 | **1.2.3** | ✅ Shipped | Dec 2026 | Short audit patch: hysteresis, secret-safe `-h`, kube.loki, config path, package prerm, KnownFields | [CHANGELOG](CHANGELOG.md#123---2026-12-07) · [plan-1.2.x.md](docs/plan-1.2.x.md) |
-| **1.3.x** | 📋 Planned | TBD | 1.2.3 leftover oracles; env honesty; webhook redirects; OpenBSD pledge; kube race; install checksums; Action pins; sqlite WAL; `-strict`/multi-DB exits; `/metrics` fail-closed; notifier hygiene; anti-yank release gates | [plan-1.3.x.md](docs/plan-1.3.x.md) |
+| **1.2.4** | ✅ Shipped | Dec 2026 | Supply-chain: fail-closed `install.sh` checksums+Cosign; Actions SHA pins; GoReleaser **v2.20.3**; kind/kubectl checksums | [CHANGELOG](CHANGELOG.md#124---2026-12-07) · #99 |
+| **1.3.x** | 📋 Planned | TBD | leftover oracles; env honesty; webhook redirects; OpenBSD pledge; kube race; sqlite WAL; `-strict`/multi-DB exits; `/metrics` fail-closed; notifier hygiene; anti-yank release gates | [plan-1.3.x.md](docs/plan-1.3.x.md) |
 
 **Suggested calendar** (from band plans — **slip OK**; 0.7.x started 2026-07-02):
 
@@ -63,7 +64,8 @@ flowchart LR
 | Nov 24 | v1.2.1 ✅ (security/reliability; leftover [plan-1.2.x.md](docs/plan-1.2.x.md) items optional) |
 | Nov 25 | v1.2.2 ✅ (dependency refresh) |
 | Dec 7 | v1.2.3 ✅ (short audit patch) |
-| TBD | v1.3.0 (1.2.3 leftover oracles + remaining audit items + anti-yank gates) |
+| Dec 7 | v1.2.4 ✅ (supply-chain install/CI) |
+| TBD | v1.3.0 (leftover oracles + remaining audit items + anti-yank gates) |
 
 Each band: design → implement → test → `make release-check` → docs → tag from `main`.
 
