@@ -10,6 +10,9 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Releas
 
 - **Env parse:** set but unparseable `PGWD_*` ints/bools/durations/JSON maps fail startup instead of silently becoming zero/false (e.g. `PGWD_INTERVAL=abc` no longer becomes one-shot). Booleans accept `on`/`off` (#78).
 - **threshold.levels:** non-empty malformed lists (root or `databases[]`) are rejected at validation before the first check (#88).
+- **Multi-DB one-shot:** exit **2** when every `databases:` target fails to connect (cron no longer reports success on total outage) (#86).
+- **`-strict`:** daemon mode logs notifier delivery failures and continues; exit **4** remains one-shot only (#85).
+- **kube port-forward:** synchronize `errOut` and wait for `ForwardPorts` after ready-timeout/stop so diagnostics are race-free (#81).
 
 ### Changed
 

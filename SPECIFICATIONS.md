@@ -77,9 +77,9 @@ Documented operator-facing gaps; planned hardening is in [ROADMAP.md](ROADMAP.md
 |------|---------|
 | 0 | Success (no thresholds exceeded, or dry-run, or force-notification delivered, or export complete) |
 | 1 | Config validation error (missing required flags, invalid combo, no notifier + no dry-run) |
-| 2 | Postgres connection failure (or too many clients) after config is valid — **one-shot** (`interval == 0`) single-target only; **daemon** logs, notifies, persists `connect_failure` when a store is configured, and continues; multi-DB logs and skips the target |
+| 2 | Postgres connection failure (or too many clients) after config is valid — **one-shot** (`interval == 0`) single-target, or one-shot when **every** multi-DB target fails to connect; **daemon** logs, notifies, persists `connect_failure` when a store is configured, and continues; one-shot multi-DB with a partial outage logs and skips failed targets (exit 0) |
 | 3 | Postgres query error during stats collection — **one-shot** (`interval == 0`) single-target only; daemon logs and continues |
-| 4 | Notifier delivery failure when **`-strict`** is set (threshold events only) |
+| 4 | Notifier delivery failure when **`-strict`** is set (threshold events; **one-shot only** — daemon logs and continues) |
 
 ### Persistent flags
 
@@ -90,7 +90,7 @@ Documented operator-facing gaps; planned hardening is in [ROADMAP.md](ROADMAP.md
 | `-client <name>` | `PGWD_CLIENT` | **Required.** Monitor identity label. |
 | `-interval <sec>` | `PGWD_INTERVAL` | Daemon interval; 0 = run once. Default 0. |
 | `-dry-run` | `PGWD_DRY_RUN` | No outbound notifications; log events locally. |
-| `-strict` | `PGWD_STRICT` | Exit **4** when notifier delivery fails for a threshold event. |
+| `-strict` | `PGWD_STRICT` | One-shot: exit **4** when notifier delivery fails for a threshold event. Daemon: log and continue. |
 | `-enable-collector` | `PGWD_ENABLE_COLLECTOR` | Opt-in anonymous daemon telemetry (default off). |
 | `-enable-update-check` | `PGWD_ENABLE_UPDATE_CHECK` | Opt-out GitHub release check (default on). |
 | `-force-notification` | `PGWD_FORCE_NOTIFICATION` | Send a test event regardless of thresholds. |
@@ -215,7 +215,7 @@ When `databases:` is non-empty in the config file, each entry is one Postgres ta
 | `notifications.retry.max_backoff` | duration | `10s` | Maximum retry backoff. |
 | `notifications.repeat_while_firing` | bool | false | When true, re-send connection-threshold alerts every interval while bad (v1.0). Default: transition/escalation/de-escalation only. |
 | `interval` | int | 0 | 0 = one-shot. |
-| `strict` | bool | false | Exit **4** when notifier delivery fails for a threshold event. |
+| `strict` | bool | false | One-shot: exit **4** when notifier delivery fails for a threshold event. Daemon: log and continue. |
 | `enable_collector` | bool | false | Opt-in anonymous daemon telemetry (see §3). |
 | `enable_update_check` | bool | true | Opt-out GitHub release check on daemon startup. |
 | `dry_run` | bool | false | |

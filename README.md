@@ -654,7 +654,7 @@ All parameters can be set via **config file**, **CLI**, or **environment variabl
 | `-notifications-retry-initial-backoff` | `PGWD_NOTIFICATIONS_RETRY_INITIAL_BACKOFF` | Initial retry backoff, e.g. `1s` |
 | `-notifications-retry-max-backoff` | `PGWD_NOTIFICATIONS_RETRY_MAX_BACKOFF` | Max retry backoff, e.g. `10s` |
 | `-interval` | `PGWD_INTERVAL` | Run every N seconds; 0 = run once |
-| `-strict` | `PGWD_STRICT` | Exit **4** when notifier delivery fails for a threshold event |
+| `-strict` | `PGWD_STRICT` | One-shot: exit **4** when notifier delivery fails; daemon logs and continues |
 | `-enable-collector` | `PGWD_ENABLE_COLLECTOR` | Opt-in anonymous usage telemetry on daemon startup (default false) |
 | `-enable-update-check` | `PGWD_ENABLE_UPDATE_CHECK` | Check GitHub for newer releases on daemon startup (default true) |
 | `-dry-run` | `PGWD_DRY_RUN` | Only print stats, do not send notifications |
@@ -886,9 +886,9 @@ Using **127.0.0.1** and host port **5433** avoids hitting a local Postgres on 54
 |------|---------|
 | **0** | Success |
 | **1** | Config validation error |
-| **2** | Postgres connection failure (single-target; multi-DB logs and skips the target) |
+| **2** | Postgres connection failure (one-shot single-target, or one-shot when **every** multi-DB target fails; daemon continues) |
 | **3** | Stats/query error — one-shot single-target only |
-| **4** | Notifier delivery failure when **`-strict`** is set |
+| **4** | Notifier delivery failure when **`-strict`** is set (one-shot; daemon continues) |
 
 Full contract: [SPECIFICATIONS.md — Exit codes](SPECIFICATIONS.md#exit-codes).
 
