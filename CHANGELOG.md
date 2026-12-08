@@ -13,6 +13,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Releas
 - **Multi-DB one-shot:** exit **2** when every `databases:` target fails to connect (cron no longer reports success on total outage) (#86).
 - **`-strict`:** daemon mode logs notifier delivery failures and continues; exit **4** remains one-shot only (#85).
 - **kube port-forward:** synchronize `errOut` and wait for `ForwardPorts` after ready-timeout/stop so diagnostics are race-free (#81).
+- **Notifier HTTP:** redact URL parse/create-request errors; disable redirects so Authorization/HMAC are not replayed to another host (#79).
+- **Notifier HTTP:** retry **429**; cap response body drain; Slack/Loki payloads with `"`/`\` stay valid JSON (#90).
 
 ### Changed
 

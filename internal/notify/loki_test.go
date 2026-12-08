@@ -8,6 +8,32 @@ import (
 	"github.com/hrodrig/pgwd/internal/postgres"
 )
 
+func TestLoki_PushPayload_quotesAndBackslashStayValidJSON(t *testing.T) {
+	loki := &Loki{URL: "http://localhost:3100/loki/api/v1/push", Labels: map[string]string{"app": "pgwd"}}
+	ev := Event{
+		Stats:     postgres.ConnectionStats{Total: 1},
+		Threshold: "test",
+		Message:   `msg "quoted" and \slash`,
+		Client:    `c"li`,
+		Cluster:   `cl\u`,
+		Database:  `db"name`,
+	}
+	raw, err := loki.PushPayload(ev)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !json.Valid(raw) {
+		t.Fatalf("invalid JSON: %s", raw)
+	}
+	var body lokiPushBody
+	if err := json.Unmarshal(raw, &body); err != nil {
+		t.Fatal(err)
+	}
+	if body.Streams[0].Stream["client"] != `c"li` {
+		t.Fatalf("client label=%q", body.Streams[0].Stream["client"])
+	}
+}
+
 func TestLoki_PushPayload_includes_database_and_cluster_labels(t *testing.T) {
 	loki := &Loki{URL: "http://localhost:3100/loki/api/v1/push", Labels: map[string]string{"app": "pgwd"}}
 	ev := Event{
