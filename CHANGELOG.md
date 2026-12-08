@@ -15,6 +15,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Releas
 - **kube port-forward:** synchronize `errOut` and wait for `ForwardPorts` after ready-timeout/stop so diagnostics are race-free (#81).
 - **Notifier HTTP:** redact URL parse/create-request errors; disable redirects so Authorization/HMAC are not replayed to another host (#79).
 - **Notifier HTTP:** retry **429**; cap response body drain; Slack/Loki payloads with `"`/`\` stay valid JSON (#90).
+- **SQLite store:** open with **WAL** + **busy_timeout**; `LastStates` uses `COALESCE` for empty cluster/database and `ORDER BY ts DESC, id DESC` (#84).
 
 ### Changed
 

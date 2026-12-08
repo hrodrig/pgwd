@@ -451,9 +451,11 @@ All notifier senders (Slack, Loki, PagerDuty, Teams, generic webhook) use shared
 
 | Driver | Implementation | Dependencies |
 |--------|---------------|--------------|
-| SQLite (empty driver) | `internal/store/sqlite.go` | Embedded (CGo-free) |
+| SQLite (empty driver) | `internal/store/store.go` | Embedded (CGo-free, `ncruces/go-sqlite3`) |
 | `postgres` | `internal/store/sqlstore.go` | `github.com/jackc/pgx/v5` (stdlib) |
 | `mysql` | `internal/store/sqlstore.go` | `github.com/go-sql-driver/mysql` |
+
+SQLite opens with **WAL** and **`busy_timeout=5000`** so concurrent `/metrics` (or CSV read-only) and Insert do not fail with `SQLITE_BUSY`. `LastStates` matches empty/NULL `cluster`/`database` via `COALESCE` and orders `ts DESC, id DESC` for stable hysteresis.
 
 ### Shared interface (`store.MetricsStorer`)
 

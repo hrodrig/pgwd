@@ -67,13 +67,22 @@ type Store struct {
 	maxMetrics int
 }
 
+// sqliteBusyTimeoutMS is the busy_timeout pragma (ms) for writer and reader opens (#84).
+const sqliteBusyTimeoutMS = 5000
+
 // Open opens or creates the SQLite database and applies the schema.
-// Creates parent directory if needed.
+// Creates parent directory if needed. Enables WAL and a busy timeout so concurrent
+// /metrics scrapes and Insert do not fail with SQLITE_BUSY (#84).
 func Open(path string, maxMetrics int) (*Store, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
 		return nil, fmt.Errorf("mkdir %s: %w", filepath.Dir(path), err)
 	}
-	db, err := sql.Open("sqlite3", "file:"+path)
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		return nil, fmt.Errorf("sqlite path: %w", err)
+	}
+	dsn := sqliteDSN(abs, false)
+	db, err := sql.Open("sqlite3", dsn)
 	if err != nil {
 		return nil, fmt.Errorf("open sqlite %s: %w", path, err)
 	}
@@ -85,6 +94,16 @@ func Open(path string, maxMetrics int) (*Store, error) {
 		maxMetrics = 10000
 	}
 	return &Store{db: db, maxMetrics: maxMetrics}, nil
+}
+
+// sqliteDSN builds a file: URI for ncruces/go-sqlite3 with busy_timeout and optional WAL (#84).
+func sqliteDSN(absPath string, readOnly bool) string {
+	p := filepath.ToSlash(absPath)
+	q := fmt.Sprintf("_pragma=busy_timeout(%d)", sqliteBusyTimeoutMS)
+	if readOnly {
+		return "file:" + p + "?mode=ro&" + q
+	}
+	return "file:" + p + "?" + q + "&_pragma=journal_mode(WAL)"
 }
 
 // Close closes the database connection.
@@ -171,12 +190,13 @@ func (s *Store) LatestRecords(ctx context.Context) ([]Record, error) {
 
 // LastStates returns the last N state values for a target, newest first.
 // Used for hysteresis (confirm_ok, confirm_alert) and resolution detection.
+// Matches empty/NULL cluster and database via COALESCE; ties on ts break by id DESC (#84).
 func (s *Store) LastStates(ctx context.Context, client, cluster, database string, n int) ([]string, error) {
 	if n <= 0 {
 		return nil, nil
 	}
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT state FROM metrics WHERE client=? AND cluster=? AND database=? ORDER BY ts DESC LIMIT ?`,
+		`SELECT state FROM metrics WHERE client=? AND COALESCE(cluster,'')=? AND COALESCE(database,'')=? ORDER BY ts DESC, id DESC LIMIT ?`,
 		client, cluster, database, n,
 	)
 	if err != nil {
@@ -201,8 +221,7 @@ func QueryAllMetricsReadOnly(ctx context.Context, sqlitePath string) ([]ExportRo
 	if err != nil {
 		return nil, fmt.Errorf("sqlite path: %w", err)
 	}
-	dsn := "file:" + filepath.ToSlash(abs) + "?mode=ro"
-	db, err := sql.Open("sqlite3", dsn)
+	db, err := sql.Open("sqlite3", sqliteDSN(abs, true))
 	if err != nil {
 		return nil, fmt.Errorf("open sqlite read-only: %w", err)
 	}
