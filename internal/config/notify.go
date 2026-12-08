@@ -24,9 +24,13 @@ func applyEnvSlackLoki(cfg *Config) {
 	}
 }
 
-func applyEnvPagerDuty(cfg *Config) {
+func applyEnvPagerDuty(cfg *Config) error {
 	if _, ok := os.LookupEnv("PGWD_NOTIFICATIONS_PAGERDUTY_ENABLED"); ok {
-		cfg.PagerDutyEnabled = envBool("NOTIFICATIONS_PAGERDUTY_ENABLED", false)
+		b, err := parseEnvBool("NOTIFICATIONS_PAGERDUTY_ENABLED", false)
+		if err != nil {
+			return err
+		}
+		cfg.PagerDutyEnabled = b
 	}
 	if v := env("NOTIFICATIONS_PAGERDUTY_ROUTING_KEY", ""); v != "" {
 		cfg.PagerDutyRoutingKey = v
@@ -38,21 +42,31 @@ func applyEnvPagerDuty(cfg *Config) {
 	if v := env("NOTIFICATIONS_PAGERDUTY_SOURCE", ""); v != "" {
 		cfg.PagerDutySource = v
 	}
+	return nil
 }
 
-func applyEnvTeams(cfg *Config) {
+func applyEnvTeams(cfg *Config) error {
 	if _, ok := os.LookupEnv("PGWD_NOTIFICATIONS_TEAMS_ENABLED"); ok {
-		cfg.TeamsEnabled = envBool("NOTIFICATIONS_TEAMS_ENABLED", false)
+		b, err := parseEnvBool("NOTIFICATIONS_TEAMS_ENABLED", false)
+		if err != nil {
+			return err
+		}
+		cfg.TeamsEnabled = b
 	}
 	if v := env("NOTIFICATIONS_TEAMS_WEBHOOK", ""); v != "" {
 		cfg.TeamsWebhook = v
 		cfg.TeamsEnabled = true
 	}
+	return nil
 }
 
-func applyEnvGenericWebhook(cfg *Config) {
+func applyEnvGenericWebhook(cfg *Config) error {
 	if _, ok := os.LookupEnv("PGWD_NOTIFICATIONS_GENERIC_ENABLED"); ok {
-		cfg.GenericEnabled = envBool("NOTIFICATIONS_GENERIC_ENABLED", false)
+		b, err := parseEnvBool("NOTIFICATIONS_GENERIC_ENABLED", false)
+		if err != nil {
+			return err
+		}
+		cfg.GenericEnabled = b
 	}
 	if v := env("NOTIFICATIONS_GENERIC_WEBHOOK_URL", ""); v != "" {
 		cfg.GenericWebhookURL = v
@@ -70,24 +84,40 @@ func applyEnvGenericWebhook(cfg *Config) {
 	if v := env("NOTIFICATIONS_GENERIC_HMAC_HEADER", ""); v != "" {
 		cfg.GenericHMACHeader = v
 	}
-	if m := envJSONMap("NOTIFICATIONS_GENERIC_HEADERS"); m != nil {
+	if m, err := parseEnvJSONMap("NOTIFICATIONS_GENERIC_HEADERS"); err != nil {
+		return err
+	} else if m != nil {
 		cfg.GenericHeaders = m
 	}
-	if m := envJSONMap("NOTIFICATIONS_GENERIC_EXTRA_FIELDS"); m != nil {
+	if m, err := parseEnvJSONMap("NOTIFICATIONS_GENERIC_EXTRA_FIELDS"); err != nil {
+		return err
+	} else if m != nil {
 		cfg.GenericExtraFields = m
 	}
+	return nil
 }
 
-func applyEnvNotifyRetry(cfg *Config) {
-	if v := envInt("NOTIFICATIONS_RETRY_MAX_ATTEMPTS", -1); v >= 0 {
+func applyEnvNotifyRetry(cfg *Config) error {
+	if v, err := parseEnvInt("NOTIFICATIONS_RETRY_MAX_ATTEMPTS", -1); err != nil {
+		return err
+	} else if v >= 0 {
 		cfg.RetryMaxAttempts = v
 	}
 	if v, ok := os.LookupEnv("PGWD_NOTIFICATIONS_RETRY_INITIAL_BACKOFF"); ok && v != "" {
-		cfg.RetryInitialBackoff = envDuration("NOTIFICATIONS_RETRY_INITIAL_BACKOFF", 0)
+		d, err := parseEnvDuration("NOTIFICATIONS_RETRY_INITIAL_BACKOFF", 0)
+		if err != nil {
+			return err
+		}
+		cfg.RetryInitialBackoff = d
 	}
 	if v, ok := os.LookupEnv("PGWD_NOTIFICATIONS_RETRY_MAX_BACKOFF"); ok && v != "" {
-		cfg.RetryMaxBackoff = envDuration("NOTIFICATIONS_RETRY_MAX_BACKOFF", 0)
+		d, err := parseEnvDuration("NOTIFICATIONS_RETRY_MAX_BACKOFF", 0)
+		if err != nil {
+			return err
+		}
+		cfg.RetryMaxBackoff = d
 	}
+	return nil
 }
 
 func applyNotifyDefaults(c *Config) {

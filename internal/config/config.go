@@ -2,6 +2,7 @@ package config
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"strconv"
 	"strings"
@@ -191,75 +192,131 @@ func env(key, def string) string {
 }
 
 func envInt(key string, def int) int {
-	v := os.Getenv("PGWD_" + key)
-	if v == "" {
+	n, err := parseEnvInt(key, def)
+	if err != nil {
 		return def
 	}
-	n, _ := strconv.Atoi(v)
 	return n
 }
 
-func envBool(key string, def bool) bool {
-	v := strings.ToLower(os.Getenv("PGWD_" + key))
+func parseEnvInt(key string, def int) (int, error) {
+	v := os.Getenv("PGWD_" + key)
 	if v == "" {
+		return def, nil
+	}
+	n, err := strconv.Atoi(v)
+	if err != nil {
+		return def, fmt.Errorf("PGWD_%s=%q is not a valid integer", key, v)
+	}
+	return n, nil
+}
+
+func envBool(key string, def bool) bool {
+	b, err := parseEnvBool(key, def)
+	if err != nil {
 		return def
 	}
-	return v == "1" || v == "true" || v == "yes"
+	return b
+}
+
+func parseEnvBool(key string, def bool) (bool, error) {
+	raw := strings.TrimSpace(os.Getenv("PGWD_" + key))
+	if raw == "" {
+		return def, nil
+	}
+	switch strings.ToLower(raw) {
+	case "1", "true", "yes", "on":
+		return true, nil
+	case "0", "false", "no", "off":
+		return false, nil
+	default:
+		return def, fmt.Errorf("PGWD_%s=%q is not a valid boolean (use true/false/1/0/yes/no/on/off)", key, raw)
+	}
 }
 
 func envDuration(key string, def time.Duration) time.Duration {
-	v := os.Getenv("PGWD_" + key)
-	if v == "" {
-		return def
-	}
-	d, err := time.ParseDuration(v)
+	d, err := parseEnvDuration(key, def)
 	if err != nil {
 		return def
 	}
 	return d
 }
 
-func envJSONMap(key string) map[string]string {
+func parseEnvDuration(key string, def time.Duration) (time.Duration, error) {
 	v := os.Getenv("PGWD_" + key)
 	if v == "" {
-		return nil
+		return def, nil
 	}
-	var m map[string]string
-	if err := json.Unmarshal([]byte(v), &m); err != nil {
+	d, err := time.ParseDuration(v)
+	if err != nil {
+		return def, fmt.Errorf("PGWD_%s=%q is not a valid duration", key, v)
+	}
+	return d, nil
+}
+
+func envJSONMap(key string) map[string]string {
+	m, err := parseEnvJSONMap(key)
+	if err != nil {
 		return nil
 	}
 	return m
 }
 
-// ApplyEnv overrides cfg with environment variables (PGWD_*) when set.
-// Call after loading from file; CLI flags override env.
-func ApplyEnv(cfg *Config) {
-	applyEnvDBAndContext(cfg)
-	applyEnvKube(cfg)
-	applyEnvThresholds(cfg)
-	applyEnvNotifiers(cfg)
-	applyEnvSqliteAndHTTP(cfg)
-	applyEnvMetricsStoreAndExport(cfg)
-	applyEnvBehaviour(cfg)
+func parseEnvJSONMap(key string) (map[string]string, error) {
+	v := os.Getenv("PGWD_" + key)
+	if v == "" {
+		return nil, nil
+	}
+	var m map[string]string
+	if err := json.Unmarshal([]byte(v), &m); err != nil {
+		return nil, fmt.Errorf("PGWD_%s is not valid JSON object: %w", key, err)
+	}
+	return m, nil
 }
 
-func applyEnvSqliteAndHTTP(cfg *Config) {
+// ApplyEnv overrides cfg with environment variables (PGWD_*) when set.
+// Call after loading from file; CLI flags override env.
+// Returns an error when a set PGWD_* int/bool/duration/JSON value cannot be parsed.
+func ApplyEnv(cfg *Config) error {
+	if err := applyEnvDBAndContext(cfg); err != nil {
+		return err
+	}
+	if err := applyEnvKube(cfg); err != nil {
+		return err
+	}
+	if err := applyEnvThresholds(cfg); err != nil {
+		return err
+	}
+	if err := applyEnvNotifiers(cfg); err != nil {
+		return err
+	}
+	if err := applyEnvSqliteAndHTTP(cfg); err != nil {
+		return err
+	}
+	if err := applyEnvMetricsStoreAndExport(cfg); err != nil {
+		return err
+	}
+	return applyEnvBehaviour(cfg)
+}
+
+func applyEnvSqliteAndHTTP(cfg *Config) error {
 	if v := env("SQLITE_PATH", ""); v != "" {
 		cfg.SqlitePath = v
 	}
-	if v := envInt("SQLITE_MAX_METRICS", -1); v >= 0 {
-		cfg.SqliteMaxMetrics = v
+	if err := assignEnvIntIfSet(&cfg.SqliteMaxMetrics, "SQLITE_MAX_METRICS"); err != nil {
+		return err
 	}
-	if v := envInt("SQLITE_STALE_AGE", -1); v >= 0 {
-		cfg.SqliteStaleAge = v
+	if err := assignEnvIntIfSet(&cfg.SqliteStaleAge, "SQLITE_STALE_AGE"); err != nil {
+		return err
 	}
-	if v := envInt("CONFIRM_ALERT", -1); v >= 0 {
-		cfg.ConfirmAlert = v
+	if err := assignEnvIntIfSet(&cfg.ConfirmAlert, "CONFIRM_ALERT"); err != nil {
+		return err
 	}
-	if v := envInt("CONFIRM_OK", -1); v >= 0 {
-		cfg.ConfirmOk = v
+	if err := assignEnvIntIfSet(&cfg.ConfirmOk, "CONFIRM_OK"); err != nil {
+		return err
 	}
 	applyEnvHTTP(cfg)
+	return nil
 }
 
 func applyEnvHTTP(cfg *Config) {
@@ -296,7 +353,7 @@ func applyEnvHTTP(cfg *Config) {
 	}
 }
 
-func applyEnvMetricsStoreAndExport(cfg *Config) {
+func applyEnvMetricsStoreAndExport(cfg *Config) error {
 	if v := env("METRICS_STORE_DRIVER", ""); v != "" {
 		cfg.MetricsStoreDriver = v
 	}
@@ -309,102 +366,123 @@ func applyEnvMetricsStoreAndExport(cfg *Config) {
 	if v := env("EXPORT_METRICS_DESTINATION", ""); v != "" {
 		cfg.ExportMetricsDestination = v
 	}
+	return nil
 }
 
-func applyEnvDBAndContext(cfg *Config) {
+func applyEnvDBAndContext(cfg *Config) error {
 	if v := env("DB_URL", ""); v != "" {
 		cfg.DBURL = v
 	}
 	if v := env("CLIENT", ""); v != "" {
 		cfg.Client = v
 	}
+	return nil
 }
 
-func applyEnvKube(cfg *Config) {
+func applyEnvKube(cfg *Config) error {
 	if v := env("KUBE_POSTGRES", ""); v != "" {
 		cfg.KubePostgres = v
 	}
 	if v := env("KUBE_CONTEXT", ""); v != "" {
 		cfg.KubeContext = v
 	}
-	if v := envInt("KUBE_LOCAL_PORT", -1); v >= 0 {
-		cfg.KubeLocalPort = v
+	if err := assignEnvIntIfSet(&cfg.KubeLocalPort, "KUBE_LOCAL_PORT"); err != nil {
+		return err
 	}
 	if v := env("KUBE_LOKI", ""); v != "" {
 		cfg.KubeLoki = v
 	}
-	if v := envInt("KUBE_LOKI_LOCAL_PORT", -1); v >= 0 {
-		cfg.KubeLokiLocalPort = v
+	if err := assignEnvIntIfSet(&cfg.KubeLokiLocalPort, "KUBE_LOKI_LOCAL_PORT"); err != nil {
+		return err
 	}
-	if v := envInt("KUBE_LOKI_REMOTE_PORT", -1); v >= 0 {
-		cfg.KubeLokiRemotePort = v
-	}
+	return assignEnvIntIfSet(&cfg.KubeLokiRemotePort, "KUBE_LOKI_REMOTE_PORT")
 }
 
-func applyEnvThresholds(cfg *Config) {
-	if v := envInt("DB_THRESHOLD_IDLE", -1); v >= 0 {
-		cfg.ThresholdIdle = v
+func applyEnvThresholds(cfg *Config) error {
+	if err := assignEnvIntIfSet(&cfg.ThresholdIdle, "DB_THRESHOLD_IDLE"); err != nil {
+		return err
 	}
-	if v := envInt("DB_STALE_AGE", -1); v >= 0 {
-		cfg.StaleAge = v
+	if err := assignEnvIntIfSet(&cfg.StaleAge, "DB_STALE_AGE"); err != nil {
+		return err
 	}
-	if v := envInt("DB_THRESHOLD_STALE", -1); v >= 0 {
-		cfg.ThresholdStale = v
+	if err := assignEnvIntIfSet(&cfg.ThresholdStale, "DB_THRESHOLD_STALE"); err != nil {
+		return err
 	}
 	if v := env("DB_THRESHOLD_LEVELS", ""); v != "" {
 		cfg.ThresholdLevels = v
 	}
-	if v := envInt("DB_DEFAULT_THRESHOLD_PERCENT", -1); v >= 0 {
-		cfg.DefaultThresholdPercent = v
+	if err := assignEnvIntIfSet(&cfg.DefaultThresholdPercent, "DB_DEFAULT_THRESHOLD_PERCENT"); err != nil {
+		return err
 	}
-	if v := envInt("DB_LONG_QUERY_MIN_SECONDS", -1); v >= 0 {
-		cfg.LongQueryMinSeconds = v
+	if err := assignEnvIntIfSet(&cfg.LongQueryMinSeconds, "DB_LONG_QUERY_MIN_SECONDS"); err != nil {
+		return err
 	}
-	if v := envInt("DB_LONG_QUERY_COOLDOWN_SECONDS", -1); v >= 0 {
-		cfg.LongQueryCooldownSeconds = v
+	if err := assignEnvIntIfSet(&cfg.LongQueryCooldownSeconds, "DB_LONG_QUERY_COOLDOWN_SECONDS"); err != nil {
+		return err
 	}
-	if v := envInt("DB_LONG_QUERY_MIN_COUNT", -1); v >= 0 {
-		cfg.LongQueryMinCount = v
-	}
+	return assignEnvIntIfSet(&cfg.LongQueryMinCount, "DB_LONG_QUERY_MIN_COUNT")
 }
 
-func applyEnvNotifiers(cfg *Config) {
+// assignEnvIntIfSet updates dst when PGWD_<key> is set to a non-negative integer.
+func assignEnvIntIfSet(dst *int, key string) error {
+	v, err := parseEnvInt(key, -1)
+	if err != nil {
+		return err
+	}
+	if v >= 0 {
+		*dst = v
+	}
+	return nil
+}
+
+func applyEnvNotifiers(cfg *Config) error {
 	applyEnvSlackLoki(cfg)
-	applyEnvPagerDuty(cfg)
-	applyEnvTeams(cfg)
-	applyEnvGenericWebhook(cfg)
-	applyEnvNotifyRetry(cfg)
-	if _, ok := os.LookupEnv("PGWD_NOTIFICATIONS_REPEAT_WHILE_FIRING"); ok {
-		cfg.RepeatWhileFiring = envBool("NOTIFICATIONS_REPEAT_WHILE_FIRING", false)
+	if err := applyEnvPagerDuty(cfg); err != nil {
+		return err
 	}
+	if err := applyEnvTeams(cfg); err != nil {
+		return err
+	}
+	if err := applyEnvGenericWebhook(cfg); err != nil {
+		return err
+	}
+	if err := applyEnvNotifyRetry(cfg); err != nil {
+		return err
+	}
+	if _, ok := os.LookupEnv("PGWD_NOTIFICATIONS_REPEAT_WHILE_FIRING"); ok {
+		b, err := parseEnvBool("NOTIFICATIONS_REPEAT_WHILE_FIRING", false)
+		if err != nil {
+			return err
+		}
+		cfg.RepeatWhileFiring = b
+	}
+	return nil
 }
 
-func applyEnvBehaviour(cfg *Config) {
-	if v, ok := os.LookupEnv("PGWD_INTERVAL"); ok {
-		if n, err := strconv.Atoi(v); err == nil {
-			cfg.Interval = n
-		}
+func applyEnvBehaviour(cfg *Config) error {
+	if err := assignEnvIntWhenPresent(&cfg.Interval, "INTERVAL", 0); err != nil {
+		return err
 	}
-	if _, ok := os.LookupEnv("PGWD_DRY_RUN"); ok {
-		cfg.DryRun = envBool("DRY_RUN", false)
+	if err := assignEnvBoolWhenPresent(&cfg.DryRun, "DRY_RUN", false); err != nil {
+		return err
 	}
-	if _, ok := os.LookupEnv("PGWD_STRICT"); ok {
-		cfg.Strict = envBool("STRICT", false)
+	if err := assignEnvBoolWhenPresent(&cfg.Strict, "STRICT", false); err != nil {
+		return err
 	}
-	if _, ok := os.LookupEnv("PGWD_FORCE_NOTIFICATION"); ok {
-		cfg.ForceNotification = envBool("FORCE_NOTIFICATION", false)
+	if err := assignEnvBoolWhenPresent(&cfg.ForceNotification, "FORCE_NOTIFICATION", false); err != nil {
+		return err
 	}
-	if v := envInt("TEST_MAX_CONNECTIONS", -1); v >= 0 {
-		cfg.TestMaxConnections = v
+	if err := assignEnvIntIfSet(&cfg.TestMaxConnections, "TEST_MAX_CONNECTIONS"); err != nil {
+		return err
 	}
-	if _, ok := os.LookupEnv("PGWD_VALIDATE_K8S_ACCESS"); ok {
-		cfg.ValidateK8sAccess = envBool("VALIDATE_K8S_ACCESS", false)
+	if err := assignEnvBoolWhenPresent(&cfg.ValidateK8sAccess, "VALIDATE_K8S_ACCESS", false); err != nil {
+		return err
 	}
-	if _, ok := os.LookupEnv("PGWD_ENABLE_COLLECTOR"); ok {
-		cfg.EnableCollector = envBool("ENABLE_COLLECTOR", false)
+	if err := assignEnvBoolWhenPresent(&cfg.EnableCollector, "ENABLE_COLLECTOR", false); err != nil {
+		return err
 	}
-	if _, ok := os.LookupEnv("PGWD_ENABLE_UPDATE_CHECK"); ok {
-		cfg.EnableUpdateCheck = envBool("ENABLE_UPDATE_CHECK", true)
+	if err := assignEnvBoolWhenPresent(&cfg.EnableUpdateCheck, "ENABLE_UPDATE_CHECK", true); err != nil {
+		return err
 	}
 	if v := env("LOG_LEVEL", ""); v != "" {
 		cfg.LogLevel = v
@@ -412,6 +490,31 @@ func applyEnvBehaviour(cfg *Config) {
 			cfg.LogLevel = "info"
 		}
 	}
+	return nil
+}
+
+func assignEnvIntWhenPresent(dst *int, key string, def int) error {
+	if _, ok := os.LookupEnv("PGWD_" + key); !ok {
+		return nil
+	}
+	n, err := parseEnvInt(key, def)
+	if err != nil {
+		return err
+	}
+	*dst = n
+	return nil
+}
+
+func assignEnvBoolWhenPresent(dst *bool, key string, def bool) error {
+	if _, ok := os.LookupEnv("PGWD_" + key); !ok {
+		return nil
+	}
+	b, err := parseEnvBool(key, def)
+	if err != nil {
+		return err
+	}
+	*dst = b
+	return nil
 }
 
 // FromEnv builds config from environment variables (PGWD_*).
@@ -546,6 +649,12 @@ func ParseThresholdLevels(s string) []int {
 		return nil
 	}
 	return out
+}
+
+// ThresholdLevelsSetButInvalid reports whether s is non-empty but not a valid levels list.
+func ThresholdLevelsSetButInvalid(s string) bool {
+	s = strings.TrimSpace(s)
+	return s != "" && ParseThresholdLevels(s) == nil
 }
 
 // UsesLevelMode returns true when ThresholdLevels is valid (3+ percentages).

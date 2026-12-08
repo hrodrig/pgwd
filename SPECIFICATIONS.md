@@ -145,7 +145,7 @@ When **`interval > 0`** (daemon mode), pgwd may run **once per process start**:
 ### Load order
 
 1. **Config file** (`/etc/pgwd/pgwd.conf` by default, or `-config` / `PGWD_CONFIG`). If the file exists and loads, YAML is the base config. **`PGWD_*` env vars are not applied** (`ApplyEnv` is skipped; debug log: `ignored (config file is source)`).
-2. **No config file** — `ApplyDefaults`, then **`ApplyEnv`** (`PGWD_*` overrides defaults).
+2. **No config file** — `ApplyDefaults`, then **`ApplyEnv`** (`PGWD_*` overrides defaults). A set but unparseable `PGWD_*` int/bool/duration/JSON map fails startup (does not silently become zero/false). Booleans accept `1`/`0`, `true`/`false`, `yes`/`no`, `on`/`off`.
 3. **CLI flags** — parsed last; highest precedence.
 
 **Precedence:** when a file is loaded, **CLI > file > defaults** (env ignored). When no file is loaded, **CLI > env > defaults**.
@@ -595,7 +595,7 @@ Requires an active metrics store (sqlite.path or metrics_store.driver+dsn).
 | NetBSD | `.tar.gz` + rc.d | |
 | DragonFly BSD | `.tar.gz` + rc.d | |
 | illumos/Solaris | `.tar.gz` + SMF manifest | |
-| Docker | `ghcr.io/hrodrig/pgwd` | Alpine, non-root, multi-arch (amd64 + arm64) |
+| Docker | `ghcr.io/hrodrig/pgwd` | distroless/static-debian13:nonroot, multi-arch (amd64 + arm64) |
 
 Helm chart and in-cluster deployment manifests maintained in **[pgwd-selfhosted](https://github.com/hrodrig/pgwd-selfhosted)**; see `contrib/HELM.md` and `contrib/k8s/README.md`.
 
@@ -607,7 +607,7 @@ internal/
   checker/              — Threshold logic, event collection, state derivation
   config/               — Config load (file, env, CLI)
   httpsrv/              — HTTP server (metrics, health)
-  kube/                 — Kubernetes port-forward (client-go); legacy password discovery via pods/exec (deprecated, 0.9.x)
+  kube/                 — Kubernetes port-forward (client-go); DISCOVER/pods/exec password discovery removed in 0.9.x
   metricsexport/        — CSV export
   metricsstore/         — Backend selection for metrics store
   notify/               — Slack, Loki, PagerDuty, Teams, generic webhook senders (Sender interface)

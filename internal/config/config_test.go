@@ -2,6 +2,7 @@ package config
 
 import (
 	"os"
+	"strings"
 	"testing"
 	"time"
 )
@@ -206,12 +207,52 @@ func TestOverrideWith(t *testing.T) {
 // ApplyEnv
 // ---------------------------------------------------------------------------
 
+func TestApplyEnv_InvalidIntervalRejected(t *testing.T) {
+	t.Setenv("PGWD_INTERVAL", "abc")
+	var cfg Config
+	err := ApplyEnv(&cfg)
+	if err == nil {
+		t.Fatal("ApplyEnv: want error for PGWD_INTERVAL=abc")
+	}
+	if !strings.Contains(err.Error(), "PGWD_INTERVAL") {
+		t.Fatalf("error = %v, want PGWD_INTERVAL", err)
+	}
+	if cfg.Interval != 0 {
+		t.Fatalf("Interval must stay unset on parse failure, got %d", cfg.Interval)
+	}
+}
+
+func TestApplyEnv_DryRunOnAccepted(t *testing.T) {
+	t.Setenv("PGWD_DRY_RUN", "on")
+	var cfg Config
+	if err := ApplyEnv(&cfg); err != nil {
+		t.Fatalf("ApplyEnv: %v", err)
+	}
+	if !cfg.DryRun {
+		t.Fatal("DryRun: want true for PGWD_DRY_RUN=on")
+	}
+}
+
+func TestApplyEnv_InvalidBoolRejected(t *testing.T) {
+	t.Setenv("PGWD_DRY_RUN", "maybe")
+	var cfg Config
+	err := ApplyEnv(&cfg)
+	if err == nil {
+		t.Fatal("ApplyEnv: want error for PGWD_DRY_RUN=maybe")
+	}
+	if !strings.Contains(err.Error(), "PGWD_DRY_RUN") {
+		t.Fatalf("error = %v, want PGWD_DRY_RUN", err)
+	}
+}
+
 func TestApplyEnv_DBAndContext(t *testing.T) {
 	t.Setenv("PGWD_DB_URL", "postgres://envhost/envdb")
 	t.Setenv("PGWD_CLIENT", "my-client")
 
 	var cfg Config
-	ApplyEnv(&cfg)
+	if err := ApplyEnv(&cfg); err != nil {
+		t.Fatalf("ApplyEnv: %v", err)
+	}
 
 	if cfg.DBURL != "postgres://envhost/envdb" {
 		t.Errorf("DBURL: got %q", cfg.DBURL)
@@ -230,7 +271,9 @@ func TestApplyEnv_Kube(t *testing.T) {
 	t.Setenv("PGWD_KUBE_LOKI_REMOTE_PORT", "3201")
 
 	var cfg Config
-	ApplyEnv(&cfg)
+	if err := ApplyEnv(&cfg); err != nil {
+		t.Fatalf("ApplyEnv: %v", err)
+	}
 
 	if cfg.KubePostgres != "ns/svc/pg" {
 		t.Errorf("KubePostgres: got %q", cfg.KubePostgres)
@@ -260,7 +303,9 @@ func TestApplyEnv_Thresholds(t *testing.T) {
 	t.Setenv("PGWD_DB_DEFAULT_THRESHOLD_PERCENT", "75")
 
 	var cfg Config
-	ApplyEnv(&cfg)
+	if err := ApplyEnv(&cfg); err != nil {
+		t.Fatalf("ApplyEnv: %v", err)
+	}
 
 	if cfg.ThresholdIdle != 30 {
 		t.Errorf("ThresholdIdle: got %d", cfg.ThresholdIdle)
@@ -288,7 +333,9 @@ func TestApplyEnv_Notifiers(t *testing.T) {
 	t.Setenv("PGWD_NOTIFICATIONS_REPEAT_WHILE_FIRING", "true")
 
 	var cfg Config
-	ApplyEnv(&cfg)
+	if err := ApplyEnv(&cfg); err != nil {
+		t.Fatalf("ApplyEnv: %v", err)
+	}
 
 	if cfg.SlackWebhook != "https://hooks.slack.com/test" {
 		t.Errorf("SlackWebhook: got %q", cfg.SlackWebhook)
@@ -315,7 +362,9 @@ func TestApplyEnv_PagerDutyNotifier(t *testing.T) {
 	t.Setenv("PGWD_NOTIFICATIONS_PAGERDUTY_SEVERITY", "critical")
 	t.Setenv("PGWD_NOTIFICATIONS_PAGERDUTY_SOURCE", "pgwd-test")
 	var cfg Config
-	ApplyEnv(&cfg)
+	if err := ApplyEnv(&cfg); err != nil {
+		t.Fatalf("ApplyEnv: %v", err)
+	}
 	ApplyDefaults(&cfg)
 	if !cfg.PagerDutyEnabled || cfg.PagerDutyRoutingKey != "pd-rk" {
 		t.Fatalf("enabled=%v routing_key=%q", cfg.PagerDutyEnabled, cfg.PagerDutyRoutingKey)
@@ -328,7 +377,9 @@ func TestApplyEnv_PagerDutyNotifier(t *testing.T) {
 func TestApplyEnv_TeamsNotifier(t *testing.T) {
 	t.Setenv("PGWD_NOTIFICATIONS_TEAMS_WEBHOOK", "https://teams.example/hook")
 	var cfg Config
-	ApplyEnv(&cfg)
+	if err := ApplyEnv(&cfg); err != nil {
+		t.Fatalf("ApplyEnv: %v", err)
+	}
 	ApplyDefaults(&cfg)
 	if !cfg.TeamsEnabled || cfg.TeamsWebhook != "https://teams.example/hook" {
 		t.Fatalf("enabled=%v webhook=%q", cfg.TeamsEnabled, cfg.TeamsWebhook)
@@ -341,7 +392,9 @@ func TestApplyEnv_GenericNotifier(t *testing.T) {
 	t.Setenv("PGWD_NOTIFICATIONS_GENERIC_HEADERS", `{"Authorization":"Bearer tok"}`)
 	t.Setenv("PGWD_NOTIFICATIONS_GENERIC_EXTRA_FIELDS", `{"source":"pgwd"}`)
 	var cfg Config
-	ApplyEnv(&cfg)
+	if err := ApplyEnv(&cfg); err != nil {
+		t.Fatalf("ApplyEnv: %v", err)
+	}
 	ApplyDefaults(&cfg)
 	if !cfg.GenericEnabled || cfg.GenericWebhookURL != "https://api.example/hook" {
 		t.Fatalf("enabled=%v url=%q", cfg.GenericEnabled, cfg.GenericWebhookURL)
@@ -362,7 +415,9 @@ func TestApplyEnv_NotifyRetry(t *testing.T) {
 	t.Setenv("PGWD_NOTIFICATIONS_RETRY_INITIAL_BACKOFF", "2s")
 	t.Setenv("PGWD_NOTIFICATIONS_RETRY_MAX_BACKOFF", "30s")
 	var cfg Config
-	ApplyEnv(&cfg)
+	if err := ApplyEnv(&cfg); err != nil {
+		t.Fatalf("ApplyEnv: %v", err)
+	}
 	ApplyDefaults(&cfg)
 	if cfg.RetryMaxAttempts != 5 {
 		t.Fatalf("max_attempts=%d", cfg.RetryMaxAttempts)
@@ -381,7 +436,9 @@ func TestApplyEnv_SqliteAndHTTP(t *testing.T) {
 	t.Setenv("PGWD_HTTP_LISTEN", ":9090")
 
 	var cfg Config
-	ApplyEnv(&cfg)
+	if err := ApplyEnv(&cfg); err != nil {
+		t.Fatalf("ApplyEnv: %v", err)
+	}
 
 	if cfg.SqlitePath != "/tmp/pgwd.db" {
 		t.Errorf("SqlitePath: got %q", cfg.SqlitePath)
@@ -419,7 +476,9 @@ func TestApplyEnv_HTTPPathOverrides(t *testing.T) {
 	t.Setenv("PGWD_HTTP_METRICS_PATH", "/m")
 
 	var cfg Config
-	ApplyEnv(&cfg)
+	if err := ApplyEnv(&cfg); err != nil {
+		t.Fatalf("ApplyEnv: %v", err)
+	}
 
 	if cfg.HTTPBasePath != "/custom" {
 		t.Errorf("HTTPBasePath override: got %q", cfg.HTTPBasePath)
@@ -441,7 +500,9 @@ func TestApplyEnv_Behaviour(t *testing.T) {
 	t.Setenv("PGWD_LOG_LEVEL", "debug")
 
 	var cfg Config
-	ApplyEnv(&cfg)
+	if err := ApplyEnv(&cfg); err != nil {
+		t.Fatalf("ApplyEnv: %v", err)
+	}
 
 	if cfg.Interval != 60 {
 		t.Errorf("Interval: got %d", cfg.Interval)
@@ -466,7 +527,9 @@ func TestApplyEnv_Behaviour(t *testing.T) {
 func TestApplyEnv_LogLevelNormalized(t *testing.T) {
 	t.Setenv("PGWD_LOG_LEVEL", "warn")
 	var cfg Config
-	ApplyEnv(&cfg)
+	if err := ApplyEnv(&cfg); err != nil {
+		t.Fatalf("ApplyEnv: %v", err)
+	}
 	if cfg.LogLevel != "info" {
 		t.Errorf("LogLevel should normalize to info for invalid value: got %q", cfg.LogLevel)
 	}
@@ -478,7 +541,9 @@ func TestApplyEnv_DoesNotOverrideUnsetVars(t *testing.T) {
 		ThresholdIdle: 42,
 		SlackWebhook:  "https://keep",
 	}
-	ApplyEnv(&cfg)
+	if err := ApplyEnv(&cfg); err != nil {
+		t.Fatalf("ApplyEnv: %v", err)
+	}
 
 	if cfg.DBURL != "postgres://keep-me" {
 		t.Errorf("DBURL should be preserved when env unset: got %q", cfg.DBURL)

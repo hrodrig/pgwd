@@ -1061,8 +1061,8 @@ docker pull ghcr.io/hrodrig/pgwd:latest
 
 **Image details**
 
-- **Runtime base:** Alpine **3.24.1** (OpenSSL security fixes, incl. CVE-2026-2673). Only `ca-certificates` for HTTPS (Slack/Loki). No `wget`, `nc`, or `curl` (base image’s `wget`/`nc` are BusyBox applets and are removed; they are not separate packages, so we remove the symlinks).
-- **User:** Runs as non-root user `pgwd` (binary in `/home/pgwd/pgwd`).
+- **Runtime base:** **distroless/static-debian13:nonroot** (CA certs for HTTPS notifiers; no shell, no package manager). Build stage uses Alpine only as the Go builder.
+- **User:** Runs as non-root `nonroot` (UID 65532).
 - **Labels:** OCI image labels (title, description, source, authors).
 - **Build context:** `.dockerignore` uses a whitelist: only `go.mod`, `go.sum`, `cmd/`, and `internal/` are sent; `docs/`, `contrib/`, README, etc. are excluded.
 
@@ -1509,8 +1509,10 @@ Summary: **v1.2.4** (audit patch: hysteresis, secret-safe `-h`, kube.loki with Y
 | **1.1.0** | ✅ Ready Aug 2026 | [plan-1.1.x.md](docs/plan-1.1.x.md) · [CHANGELOG](CHANGELOG.md#110---2026-08-10) |
 | **1.1.1** | ✅ Ready Aug 2026 | [CHANGELOG](CHANGELOG.md#111---2026-08-31) |
 | **1.2.0** | ✅ Ready Sep 2026 | [CHANGELOG](CHANGELOG.md#120---2026-09-05) |
-| **1.2.4** | ✅ Ready Dec 2026 | [CHANGELOG](CHANGELOG.md#123---2026-12-07) |
-| **1.2.2** | ✅ Ready Nov 2026 | [CHANGELOG](CHANGELOG.md#121---2026-11-24) |
+| **1.2.1** | ✅ Ready Nov 2026 | [CHANGELOG](CHANGELOG.md#121---2026-11-24) |
+| **1.2.2** | ✅ Ready Nov 2026 | [CHANGELOG](CHANGELOG.md#122---2026-11-25) |
+| **1.2.3** | ✅ Ready Dec 2026 | [CHANGELOG](CHANGELOG.md#123---2026-12-07) |
+| **1.2.4** | ✅ Ready Dec 2026 | [CHANGELOG](CHANGELOG.md#124---2026-12-07) |
 
 <details>
 <summary>Shipped history (0.4 – 1.2.4)</summary>
@@ -1531,8 +1533,10 @@ Summary: **v1.2.4** (audit patch: hysteresis, secret-safe `-h`, kube.loki with Y
 | **1.1.0** | Aug 2026 ✅ | PagerDuty dedup/resolve; threshold alert latch (`repeat_while_firing`) |
 | **1.1.1** | Aug 2026 ✅ | Go 1.26.6; `golang.org/x/net` v0.56.0 (GO-2026-5942) |
 | **1.2.0** | Sep 2026 ✅ | SQLite driver bump `go-sqlite3` v0.35.4 (Debian packaging) |
-| **1.2.4** | Dec 2026 ✅ | Audit patch: hysteresis, secret-safe `-h`, kube.loki with YAML databases, KnownFields |
-| **1.2.2** | Nov 2026 ✅ | Security/reliability: Go 1.27.4, x/net v0.62.0, daemon connect survival, /metrics+notify hardening |
+| **1.2.1** | Nov 2026 ✅ | Security/reliability: Go 1.27.4, x/net v0.62.0, daemon connect survival, /metrics+notify hardening |
+| **1.2.2** | Nov 2026 ✅ | Dependency refresh (pgx, mysql, go-sqlite3, k8s client; Actions bumps) |
+| **1.2.3** | Dec 2026 ✅ | Audit patch: hysteresis, secret-safe `-h`, kube.loki with YAML databases, KnownFields |
+| **1.2.4** | Dec 2026 ✅ | Supply-chain: install.sh checksums+Cosign, Actions SHA pins, kind/kubectl checksums |
 
 </details>
 
