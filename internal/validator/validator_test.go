@@ -315,6 +315,12 @@ func TestValidate_Integration(t *testing.T) {
 			Client: "x", DryRun: true,
 			Databases: []config.DatabaseTarget{{URL: "postgres://x", ThresholdLevels: "nope"}},
 		}, true, "databases[0]"},
+		{"anonymous metrics non-loopback", &config.Config{
+			Client: "x", DBURL: "postgres://x", DryRun: true, HTTPListen: ":8080",
+		}, true, "anonymous /metrics"},
+		{"anonymous metrics loopback ok", &config.Config{
+			Client: "x", DBURL: "postgres://x", DryRun: true, HTTPListen: "127.0.0.1:8080",
+		}, false, ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

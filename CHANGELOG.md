@@ -26,6 +26,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Releas
 
 ### Changed
 
+- **HTTP `/metrics`:** anonymous scrape on a **non-loopback** `http.listen` (e.g. `:8080`) is a **startup error**; set `http.metrics_token` / basic auth or bind `127.0.0.1` (#89). See [docs/UPGRADE-1.2-to-1.3.md](docs/UPGRADE-1.2-to-1.3.md).
 - **CI:** **Patch coverage gate (≥80%)** fails the workflow when changed coverable Go lines are below 80% (`tools/coverpatch`; required in branch rulesets). Counts changed lines that appear in the coverprofile (not whole-function `NumStmt`). Project total stays gated by `make cover-check`. Codecov upload + `codecov.yml` remain for PR comments/UI.
 
 ### Docs

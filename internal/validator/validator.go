@@ -10,53 +10,39 @@ import (
 	"text/template"
 
 	"github.com/hrodrig/pgwd/internal/config"
+	"github.com/hrodrig/pgwd/internal/httpsrv"
 	"github.com/hrodrig/pgwd/internal/kube"
 	"github.com/hrodrig/pgwd/internal/metricsstore"
 )
 
-// Validate runs all config validations. Returns the first error encountered.
-func Validate(cfg *config.Config) error {
-	if err := ValidateRemovedThresholdEnv(); err != nil {
-		return err
-	}
-	if err := ValidateRemovedNotifyOnConnectFailureEnv(); err != nil {
-		return err
-	}
-	if err := ValidateDatabases(cfg); err != nil {
-		return err
-	}
-	if err := ValidateDBURL(cfg); err != nil {
-		return err
-	}
-	if err := ValidateClient(cfg); err != nil {
-		return err
-	}
-	WarnNotifierTLS(cfg)
-	if err := ValidateStale(cfg); err != nil {
-		return err
-	}
-	if err := ValidateThresholdLevels(cfg); err != nil {
-		return err
-	}
-	if err := ValidateNotifiers(cfg); err != nil {
-		return err
-	}
-	if err := ValidateKubePostgres(cfg); err != nil {
-		return err
-	}
-	if err := ValidateKubePostgresFormat(cfg); err != nil {
-		return err
-	}
-	if err := ValidateKubeLoki(cfg); err != nil {
-		return err
-	}
-	if err := ValidateMetricsStore(cfg); err != nil {
-		return err
-	}
-	if err := ValidateLongQueryAlerts(cfg); err != nil {
-		return err
+func firstErr(fns ...func() error) error {
+	for _, fn := range fns {
+		if err := fn(); err != nil {
+			return err
+		}
 	}
 	return nil
+}
+
+// Validate runs all config validations. Returns the first error encountered.
+func Validate(cfg *config.Config) error {
+	WarnNotifierTLS(cfg)
+	return firstErr(
+		ValidateRemovedThresholdEnv,
+		ValidateRemovedNotifyOnConnectFailureEnv,
+		func() error { return ValidateDatabases(cfg) },
+		func() error { return ValidateDBURL(cfg) },
+		func() error { return ValidateClient(cfg) },
+		func() error { return ValidateStale(cfg) },
+		func() error { return ValidateThresholdLevels(cfg) },
+		func() error { return ValidateNotifiers(cfg) },
+		func() error { return ValidateKubePostgres(cfg) },
+		func() error { return ValidateKubePostgresFormat(cfg) },
+		func() error { return ValidateKubeLoki(cfg) },
+		func() error { return ValidateMetricsStore(cfg) },
+		func() error { return ValidateLongQueryAlerts(cfg) },
+		func() error { return httpsrv.ValidateMetricsBind(cfg) },
+	)
 }
 
 // WarnNotifierTLS logs a startup warning when notifier URLs use plain HTTP (non-loopback).

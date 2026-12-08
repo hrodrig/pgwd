@@ -1,4 +1,5 @@
-# Daemon: Loki + SQLite history + HTTP /metrics (in-cluster scrape; leave metrics_token empty).
+# Daemon: Loki + SQLite history + HTTP /metrics.
+# Non-loopback listen requires metrics_token or basic auth (#89).
 client: "CHANGE_ME"
 interval: 60
 dry_run: false
@@ -20,4 +21,4 @@ notifications:
 
 http:
   listen: ":8080"
-  # metrics_token: ""   # opt-in; empty = anonymous Prometheus/Alloy scrape
+  metrics_token: "CHANGE_ME_METRICS_TOKEN"

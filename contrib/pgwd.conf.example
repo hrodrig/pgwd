@@ -138,19 +138,18 @@ databases:
 # HTTP server (/metrics, /healthz for Kubernetes probes). REQUIRES daemon mode.
 # -----------------------------------------------------------------------------
 # http:
-#   listen: ":8080"
+#   listen: "127.0.0.1:8080"   # loopback: anonymous /metrics allowed
+#   # listen: ":8080"         # all interfaces: REQUIRES metrics_token or basic auth (#89)
 #   base_path: "/api/pgwd/v1"     # paths are relative to this
 #   healthz_path: "/healthz"      # → /api/pgwd/v1/healthz (always open for probes)
 #   metrics_path: "/metrics"     # → /api/pgwd/v1/metrics
-#   metrics_token: ""            # OPT-IN: leave empty for anonymous /metrics (default)
-#   metrics_basic_user: ""       # OPT-IN: basic auth for /metrics only (both user+password required)
+#   metrics_token: ""            # required when listen is non-loopback; Bearer only (not ?token=)
+#   metrics_basic_user: ""       # alternative: basic auth for /metrics (both user+password required)
 #   metrics_basic_password: ""
 #
-# In-cluster Prometheus / Grafana Alloy: leave metrics_token and metrics_basic_* empty.
-# ServiceMonitor / PodMonitor scrapes work without credentials (same as before 0.9.x).
-# Enable token or basic auth only when http.listen is reachable beyond a trusted network
-# (VM, port-forward, wide bind). See contrib/k8s/README.md#http-metrics-privacy-opt-in.
-# Bind to loopback or use NetworkPolicy when the port is not cluster-internal only.
+# Anonymous /metrics is allowed only on loopback. Non-loopback binds without token/basic
+# fail startup. In-cluster scrapers: set metrics_token (or basic) when listen is ":8080".
+# See contrib/k8s/README.md#http-metrics-privacy-opt-in and docs/UPGRADE-1.2-to-1.3.md.
 #
 # -----------------------------------------------------------------------------
 # Kubernetes (optional)
