@@ -74,6 +74,35 @@ func TestApplyEnvFailureFatals(t *testing.T) {
 	fatalf("pgwd: %v", err)
 }
 
+func TestLoadAndParseConfig_missingExplicitConfigFatals(t *testing.T) {
+	// Covers: fatalf("pgwd: config file %s: not found", path) when PGWD_CONFIG is set
+	// but the file does not exist (Codecov patch gap from #104).
+	oldFatal := fatalf
+	defer func() { fatalf = oldFatal }()
+
+	missing := filepath.Join(t.TempDir(), "does-not-exist.conf")
+	var got string
+	fatalf = func(format string, v ...any) {
+		got = fmt.Sprintf(format, v...)
+		panic("fatalf")
+	}
+
+	oldArgs := os.Args
+	os.Args = []string{"pgwd"}
+	defer func() { os.Args = oldArgs }()
+	t.Setenv("PGWD_CONFIG", missing)
+
+	defer func() {
+		if recover() == nil {
+			t.Fatal("expected fatalf panic")
+		}
+		if !strings.Contains(got, "not found") || !strings.Contains(got, missing) {
+			t.Fatalf("fatal message = %q, want not found + %q", got, missing)
+		}
+	}()
+	loadAndParseConfig()
+}
+
 func TestNotifyPersistContext_ignoresCanceledParentDeadline(t *testing.T) {
 	parent, cancel := context.WithTimeout(context.Background(), time.Nanosecond)
 	defer cancel()
