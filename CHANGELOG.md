@@ -6,6 +6,17 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Releas
 
 ## [Unreleased]
 
+## [1.2.4] - 2026-12-07
+
+### Security
+
+- **Supply-chain:** harden `scripts/install.sh` with fail-closed checksums + Cosign verify; pin GitHub Actions by SHA; pin GoReleaser **v2.20.3**; kind/kubectl install checksums in CI (#99 / #82 / #83).
+
+### Changed
+
+- **README / man pages / BSD ports:** version badge and packaging pins synced to **1.2.4**.
+- **VHS demo** (`docs/demo.gif`): regenerated so `pgwd -version` shows **1.2.4**.
+
 ## [1.2.3] - 2026-12-07
 
 Short audit patch after v1.2.2: hysteresis persist, secret-safe `-h`, `kube.loki` with YAML `databases:`, config path, package prerm, and KnownFields.
@@ -625,7 +636,8 @@ Pre-1.0 security and operator polish: removes insecure Kubernetes password disco
 
 ---
 
-[Unreleased]: https://github.com/hrodrig/pgwd/compare/v1.2.3...HEAD
+[Unreleased]: https://github.com/hrodrig/pgwd/compare/v1.2.4...HEAD
+[1.2.4]: https://github.com/hrodrig/pgwd/compare/v1.2.3...v1.2.4
 [1.2.3]: https://github.com/hrodrig/pgwd/compare/v1.2.2...v1.2.3
 [1.2.2]: https://github.com/hrodrig/pgwd/compare/v1.2.1...v1.2.2
 [1.2.1]: https://github.com/hrodrig/pgwd/compare/v1.2.0...v1.2.1
