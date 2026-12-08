@@ -30,7 +30,10 @@ jobs:
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: coverage.out
-          fail_ci_if_error: false
+          # Upload failures should not soft-pass; patch threshold is enforced by
+          # Codecov status codecov/patch (required in protect-develop / protect-main).
+          fail_ci_if_error: true
+          verbose: true
 
   cover-check:
     name: Coverage gate (≥80%)

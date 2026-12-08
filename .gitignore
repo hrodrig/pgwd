@@ -4,6 +4,7 @@
 *
 .*
 !.gitignore
+!codecov.yml
 !.dockerignore
 !.agents/
 !.agents/**
