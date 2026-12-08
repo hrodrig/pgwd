@@ -145,7 +145,7 @@ When **`interval > 0`** (daemon mode), pgwd may run **once per process start**:
 ### Load order
 
 1. **Config file** (`/etc/pgwd/pgwd.conf` by default, or `-config` / `PGWD_CONFIG`). If the file exists and loads, YAML is the base config. **`PGWD_*` env vars are not applied** (`ApplyEnv` is skipped; debug log: `ignored (config file is source)`).
-2. **No config file** — `ApplyDefaults`, then **`ApplyEnv`** (`PGWD_*` overrides defaults).
+2. **No config file** — `ApplyDefaults`, then **`ApplyEnv`** (`PGWD_*` overrides defaults). A set but unparseable `PGWD_*` int/bool/duration/JSON map fails startup (does not silently become zero/false). Booleans accept `1`/`0`, `true`/`false`, `yes`/`no`, `on`/`off`.
 3. **CLI flags** — parsed last; highest precedence.
 
 **Precedence:** when a file is loaded, **CLI > file > defaults** (env ignored). When no file is loaded, **CLI > env > defaults**.

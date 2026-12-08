@@ -436,7 +436,9 @@ func loadAndParseConfig() (config.Config, bool, string) {
 			log.Fatalf("pgwd: config file %s: not found", path)
 		}
 		config.ApplyDefaults(&cfg)
-		config.ApplyEnv(&cfg)
+		if err := config.ApplyEnv(&cfg); err != nil {
+			log.Fatalf("pgwd: %v", err)
+		}
 	} else {
 		config.ApplyDefaults(&cfg)
 	}
