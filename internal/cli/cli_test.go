@@ -208,6 +208,13 @@ func TestMaybeApplyPledge(t *testing.T) {
 	})
 }
 
+func TestVisitedFlags(t *testing.T) {
+	got := visitedFlags()
+	if got == nil {
+		t.Fatal("want non-nil map")
+	}
+}
+
 func TestPrintVersion_smoke(t *testing.T) {
 	SetBuildInfo("0.7.0-test", "abc", "2026-07-03", "develop")
 	printVersion()

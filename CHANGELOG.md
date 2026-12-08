@@ -12,6 +12,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Releas
 
 ### Fixed
 
+- **Threshold CLI flags:** `-db-threshold-levels` / idle / stale / `-db-stale-age` / `-db-default-threshold-percent` override per-database YAML when set on the command line (#87).
 - **Env parse:** set but unparseable `PGWD_*` ints/bools/durations/JSON maps fail startup instead of silently becoming zero/false (e.g. `PGWD_INTERVAL=abc` no longer becomes one-shot). Booleans accept `on`/`off` (#78).
 - **threshold.levels:** non-empty malformed lists (root or `databases[]`) are rejected at validation before the first check (#88).
 - **Multi-DB one-shot:** exit **2** when every `databases:` target fails to connect (cron no longer reports success on total outage) (#86).

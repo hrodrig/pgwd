@@ -461,9 +461,17 @@ func loadAndParseConfig() (config.Config, bool, string) {
 		printVersion()
 		os.Exit(0)
 	}
+	cfg.ApplyVisitedThresholdFlags(visitedFlags())
 	config.FinalizeAfterFlags(&cfg)
 	logStartupBanner(&cfg)
 	return cfg, loaded, path
+}
+
+// visitedFlags returns the set of flag names passed on the command line.
+func visitedFlags() map[string]struct{} {
+	visited := make(map[string]struct{})
+	flag.Visit(func(f *flag.Flag) { visited[f.Name] = struct{}{} })
+	return visited
 }
 
 // maybeApplyPledge calls OpenBSD pledge after store/HTTP setup (#80).

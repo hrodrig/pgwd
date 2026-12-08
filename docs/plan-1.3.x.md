@@ -158,9 +158,9 @@ Checkboxes are the 1.3 implementation list. Track A oracles may land before `v1.
 
 ### Task 2: Config honesty and validation (#78, #87, #88)
 
-- [ ] Failing tests for bad env ints/bools, CLI vs per-DB YAML, invalid `threshold.levels`
-- [ ] Implement the locked parse/override/reject contract
-- [ ] SPEC + CHANGELOG (+ upgrade note if fail-closed)
+- [x] Failing tests for bad env ints/bools, CLI vs per-DB YAML, invalid `threshold.levels`
+- [x] Implement the locked parse/override/reject contract (#78, #88 shipped earlier; #87 CLI→`databases[]`)
+- [x] SPEC + CHANGELOG (#87)
 
 ### Task 3: Notifier and webhook hygiene (#79, #90)
 

@@ -146,7 +146,7 @@ When **`interval > 0`** (daemon mode), pgwd may run **once per process start**:
 
 1. **Config file** (`/etc/pgwd/pgwd.conf` by default, or `-config` / `PGWD_CONFIG`). If the file exists and loads, YAML is the base config. **`PGWD_*` env vars are not applied** (`ApplyEnv` is skipped; debug log: `ignored (config file is source)`).
 2. **No config file** — `ApplyDefaults`, then **`ApplyEnv`** (`PGWD_*` overrides defaults). A set but unparseable `PGWD_*` int/bool/duration/JSON map fails startup (does not silently become zero/false). Booleans accept `1`/`0`, `true`/`false`, `yes`/`no`, `on`/`off`.
-3. **CLI flags** — parsed last; highest precedence.
+3. **CLI flags** — parsed last; highest precedence. Threshold-related flags (`-db-threshold-levels`, `-db-threshold-idle`, `-db-threshold-stale`, `-db-stale-age`, `-db-default-threshold-percent`) that are **visited on the command line** also override the matching fields on every `databases:` entry (#87).
 
 **Precedence:** when a file is loaded, **CLI > file > defaults** (env ignored). When no file is loaded, **CLI > env > defaults**.
 
