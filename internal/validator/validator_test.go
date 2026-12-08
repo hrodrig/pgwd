@@ -304,17 +304,26 @@ func TestValidate_Integration(t *testing.T) {
 		name    string
 		cfg     *config.Config
 		wantErr bool
+		wantSub string
 	}{
-		{"valid minimal", &config.Config{Client: "x", DBURL: "postgres://localhost/db", DryRun: true}, false},
-		{"valid with notifier", &config.Config{Client: "x", DBURL: "postgres://x", SlackWebhook: "https://x"}, false},
-		{"missing client", &config.Config{DBURL: "x", DryRun: true}, true},
-		{"missing dburl", &config.Config{Client: "x", DryRun: true}, true},
+		{"valid minimal", &config.Config{Client: "x", DBURL: "postgres://localhost/db", DryRun: true}, false, ""},
+		{"valid with notifier", &config.Config{Client: "x", DBURL: "postgres://x", SlackWebhook: "https://x"}, false, ""},
+		{"missing client", &config.Config{DBURL: "x", DryRun: true}, true, "client"},
+		{"missing dburl", &config.Config{Client: "x", DryRun: true}, true, "database"},
+		{"invalid threshold levels", &config.Config{Client: "x", DBURL: "postgres://x", DryRun: true, ThresholdLevels: "banana"}, true, "invalid threshold.levels"},
+		{"invalid databases threshold levels", &config.Config{
+			Client: "x", DryRun: true,
+			Databases: []config.DatabaseTarget{{URL: "postgres://x", ThresholdLevels: "nope"}},
+		}, true, "databases[0]"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			err := Validate(tt.cfg)
 			if (err != nil) != tt.wantErr {
 				t.Errorf("Validate() error = %v, wantErr %v", err, tt.wantErr)
+			}
+			if err != nil && tt.wantSub != "" && !strings.Contains(err.Error(), tt.wantSub) {
+				t.Errorf("Validate() error = %v, want substring %q", err, tt.wantSub)
 			}
 		})
 	}

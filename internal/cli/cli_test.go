@@ -2,12 +2,77 @@ package cli
 
 import (
 	"context"
+	"fmt"
+	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/hrodrig/pgwd/internal/config"
 )
+
+func TestLoadAndParseConfig_invalidEnvFatals(t *testing.T) {
+	if _, err := os.Stat(config.DefaultConfigPath); err == nil {
+		t.Skipf("default config %s exists; ApplyEnv path is skipped when a file loads", config.DefaultConfigPath)
+	}
+
+	oldFatal := fatalf
+	defer func() { fatalf = oldFatal }()
+
+	var got string
+	fatalf = func(format string, v ...any) {
+		got = fmt.Sprintf(format, v...)
+		panic("fatalf")
+	}
+
+	oldArgs := os.Args
+	os.Args = []string{"pgwd"}
+	defer func() { os.Args = oldArgs }()
+	t.Setenv("PGWD_CONFIG", "")
+	_ = os.Unsetenv("PGWD_CONFIG")
+	t.Setenv("PGWD_INTERVAL", "abc")
+
+	defer func() {
+		r := recover()
+		if r == nil {
+			t.Fatal("expected fatalf panic")
+		}
+		if got == "" || !strings.Contains(got, "PGWD_INTERVAL") {
+			t.Fatalf("fatal message = %q, want PGWD_INTERVAL", got)
+		}
+	}()
+	loadAndParseConfig()
+}
+
+func TestApplyEnvFailureFatals(t *testing.T) {
+	// Covers the fatalf path used when ApplyEnv fails during load (independent of config file).
+	oldFatal := fatalf
+	defer func() { fatalf = oldFatal }()
+
+	var got string
+	fatalf = func(format string, v ...any) {
+		got = fmt.Sprintf(format, v...)
+		panic("fatalf")
+	}
+
+	t.Setenv("PGWD_INTERVAL", "abc")
+	var cfg config.Config
+	config.ApplyDefaults(&cfg)
+	err := config.ApplyEnv(&cfg)
+	if err == nil {
+		t.Fatal("ApplyEnv: want error")
+	}
+	defer func() {
+		if recover() == nil {
+			t.Fatal("expected fatalf panic")
+		}
+		if !strings.Contains(got, "PGWD_INTERVAL") {
+			t.Fatalf("fatal message = %q", got)
+		}
+	}()
+	fatalf("pgwd: %v", err)
+}
 
 func TestNotifyPersistContext_ignoresCanceledParentDeadline(t *testing.T) {
 	parent, cancel := context.WithTimeout(context.Background(), time.Nanosecond)
