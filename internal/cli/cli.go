@@ -34,6 +34,9 @@ const (
 	ExitStrictNotify   = 4 // -strict and notifier delivery failed
 )
 
+// fatalf is log.Fatalf; tests may override it to avoid exiting the process.
+var fatalf = log.Fatalf
+
 // MaxCheckTimeout caps each target check (connect + queries) so a hung peer cannot stall the daemon.
 const MaxCheckTimeout = 30 * time.Second
 
@@ -433,11 +436,11 @@ func loadAndParseConfig() (config.Config, bool, string) {
 	}
 	if !loaded {
 		if config.ConfigPathExplicit() {
-			log.Fatalf("pgwd: config file %s: not found", path)
+			fatalf("pgwd: config file %s: not found", path)
 		}
 		config.ApplyDefaults(&cfg)
 		if err := config.ApplyEnv(&cfg); err != nil {
-			log.Fatalf("pgwd: %v", err)
+			fatalf("pgwd: %v", err)
 		}
 	} else {
 		config.ApplyDefaults(&cfg)

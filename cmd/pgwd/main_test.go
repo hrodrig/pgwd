@@ -188,3 +188,25 @@ func TestMain_ConnectFailureExit2(t *testing.T) {
 		t.Errorf("stderr %q should mention connect failed", stderr)
 	}
 }
+
+func TestMain_InvalidEnvIntervalRejected(t *testing.T) {
+	cmd := exec.Command(testBinary, "-client", "env-test", "-db-url", "postgres://127.0.0.1:1/nope?sslmode=disable", "-dry-run")
+	cmd.Env = append(os.Environ(), "PGWD_INTERVAL=abc")
+	var errb strings.Builder
+	cmd.Stderr = &errb
+	err := cmd.Run()
+	code := 0
+	if err != nil {
+		if ee, ok := err.(*exec.ExitError); ok {
+			code = ee.ExitCode()
+		} else {
+			t.Fatalf("run: %v", err)
+		}
+	}
+	if code == 0 {
+		t.Fatalf("PGWD_INTERVAL=abc: want non-zero exit, got 0; stderr=%q", errb.String())
+	}
+	if !strings.Contains(errb.String(), "PGWD_INTERVAL") {
+		t.Fatalf("stderr %q should mention PGWD_INTERVAL", errb.String())
+	}
+}
