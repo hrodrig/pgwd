@@ -1,6 +1,7 @@
-package main
+package coverpatch
 
 import (
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -98,7 +99,7 @@ func TestResultPct_empty(t *testing.T) {
 }
 
 func TestRun_missingBase(t *testing.T) {
-	if code := run(nil); code != 2 {
+	if code := Run(nil, io.Discard, io.Discard); code != 2 {
 		t.Fatalf("want exit 2, got %d", code)
 	}
 }
@@ -114,7 +115,7 @@ func TestRun_missingProfile(t *testing.T) {
 	mustRun(t, root, "git", "add", ".")
 	mustRun(t, root, "git", "commit", "-m", "base")
 	base := strings.TrimSpace(mustOutput(t, root, "git", "rev-parse", "HEAD"))
-	code := run([]string{"-C", root, "-profile", filepath.Join(root, "missing.out"), "-base", base})
+	code := Run([]string{"-C", root, "-profile", filepath.Join(root, "missing.out"), "-base", base}, io.Discard, io.Discard)
 	if code != 2 {
 		t.Fatalf("want exit 2, got %d", code)
 	}
@@ -184,7 +185,7 @@ func TestRun_passesOnCoveredPatch(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	code := run([]string{"-C", root, "-profile", profile, "-base", base, "-min", "80"})
+	code := Run([]string{"-C", root, "-profile", profile, "-base", base, "-min", "80"}, io.Discard, io.Discard)
 	if code != 0 {
 		t.Fatalf("want exit 0, got %d", code)
 	}
@@ -221,7 +222,7 @@ func TestRun_failsBelowMin(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	code := run([]string{"-C", root, "-profile", profile, "-base", base, "-min", "80"})
+	code := Run([]string{"-C", root, "-profile", profile, "-base", base, "-min", "80"}, io.Discard, io.Discard)
 	if code != 1 {
 		t.Fatalf("want exit 1, got %d", code)
 	}

@@ -70,7 +70,7 @@ jobs:
             echo "No base SHA; skipping patch coverage gate"
             exit 0
           fi
-          go run ./tools/coverpatch -profile=coverage.out -base="${BASE_SHA}" -min=80
+          go run ./tools/cmd/coverpatch -profile=coverage.out -base="${BASE_SHA}" -min=80
 
   cover-check:
     name: Coverage gate (≥80%)

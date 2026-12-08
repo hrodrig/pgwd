@@ -156,7 +156,7 @@ cover:
 cover-patch-check:
 	@test -n "$(BASE)" || (echo "Error: set BASE=<git-ref> (e.g. origin/develop)"; exit 2)
 	@test -f coverage.out || (echo "Error: coverage.out missing — run make cover or go test -coverprofile=coverage.out ./..."; exit 2)
-	go run ./tools/coverpatch -profile=coverage.out -base="$(BASE)" -min=$(COVERAGE_MIN)
+	go run ./tools/cmd/coverpatch -profile=coverage.out -base="$(BASE)" -min=$(COVERAGE_MIN)
 
 # cover-check: library packages >= COVERAGE_MIN% (default 80). Requires Docker (Postgres for store/postgres tests).
 cover-check:
