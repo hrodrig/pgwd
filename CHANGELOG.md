@@ -11,6 +11,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Releas
 - **Env parse:** set but unparseable `PGWD_*` ints/bools/durations/JSON maps fail startup instead of silently becoming zero/false (e.g. `PGWD_INTERVAL=abc` no longer becomes one-shot). Booleans accept `on`/`off` (#78).
 - **threshold.levels:** non-empty malformed lists (root or `databases[]`) are rejected at validation before the first check (#88).
 
+### Changed
+
+- **CI:** **Patch coverage gate (≥80%)** fails the workflow when changed coverable Go statements are below 80% (`tools/coverpatch`; required in branch rulesets). Project total stays gated by `make cover-check`. Codecov upload + `codecov.yml` remain for PR comments/UI (GitHub `codecov/patch` status is not relied on as a merge gate).
+
 ### Docs
 
 - **README / SPEC:** Docker runtime described as distroless (not Alpine); README release history adds **1.2.1** and corrects **1.2.2**/**1.2.3**/**1.2.4** changelog anchors; kube tree notes `pods/exec` discovery as removed (#91).
