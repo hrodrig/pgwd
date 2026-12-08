@@ -752,3 +752,56 @@ func (c *Config) ConfigForTarget(t DatabaseTarget) *Config {
 	out.LongQueryMinCount = t.LongQueryMinCount
 	return &out
 }
+
+// thresholdFlagVisits records which threshold-related CLI flags were visited.
+type thresholdFlagVisits struct {
+	idle, staleAge, stale, levels, percent bool
+}
+
+func parseThresholdFlagVisits(visited map[string]struct{}) thresholdFlagVisits {
+	_, idle := visited["db-threshold-idle"]
+	_, staleAge := visited["db-stale-age"]
+	_, stale := visited["db-threshold-stale"]
+	_, levels := visited["db-threshold-levels"]
+	_, percent := visited["db-default-threshold-percent"]
+	return thresholdFlagVisits{idle, staleAge, stale, levels, percent}
+}
+
+func (v thresholdFlagVisits) any() bool {
+	return v.idle || v.staleAge || v.stale || v.levels || v.percent
+}
+
+func (c *Config) applyThresholdVisitsToTarget(t *DatabaseTarget, v thresholdFlagVisits) {
+	if v.idle {
+		t.ThresholdIdle = c.ThresholdIdle
+	}
+	if v.staleAge {
+		t.StaleAge = c.StaleAge
+	}
+	if v.stale {
+		t.ThresholdStale = c.ThresholdStale
+	}
+	if v.levels {
+		t.ThresholdLevels = c.ThresholdLevels
+	}
+	if v.percent {
+		t.DefaultThresholdPercent = c.DefaultThresholdPercent
+	}
+}
+
+// ApplyVisitedThresholdFlags copies top-level threshold fields that were set on the
+// CLI into every databases: entry so ConfigForTarget and PromoteSingleDatabaseForKube
+// honor the flag over per-database YAML (#87). No-op when Databases is empty.
+// visited keys are flag.Flag.Name values (e.g. "db-threshold-levels").
+func (c *Config) ApplyVisitedThresholdFlags(visited map[string]struct{}) {
+	if c == nil || len(c.Databases) == 0 || len(visited) == 0 {
+		return
+	}
+	v := parseThresholdFlagVisits(visited)
+	if !v.any() {
+		return
+	}
+	for i := range c.Databases {
+		c.applyThresholdVisitsToTarget(&c.Databases[i], v)
+	}
+}
