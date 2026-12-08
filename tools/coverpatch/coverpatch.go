@@ -209,8 +209,9 @@ func isCoverableGo(path string) bool {
 	return true
 }
 
-// Evaluate counts coverprofile statements in blocks that intersect the patch.
-// This matches `go tool cover` statement accounting (not raw source lines).
+// Evaluate counts changed source lines that appear in the coverprofile.
+// A one-line edit must not charge the whole enclosing function's NumStmt
+// (that false-fails small patches in large untested helpers).
 func Evaluate(profile map[string][]Block, changed map[string]map[int]struct{}) Result {
 	var r Result
 	for file, lines := range changed {
@@ -218,30 +219,31 @@ func Evaluate(profile map[string][]Block, changed map[string]map[int]struct{}) R
 		if len(blocks) == 0 || len(lines) == 0 {
 			continue
 		}
-		for _, b := range blocks {
-			if !blockIntersects(b, lines) {
+		for line := range lines {
+			covered, ok := lineCoverage(blocks, line)
+			if !ok {
 				continue
 			}
-			n := b.NumStmt
-			if n < 1 {
-				n = 1
-			}
-			r.Coverable += n
-			if b.Count > 0 {
-				r.Covered += n
+			r.Coverable++
+			if covered {
+				r.Covered++
 			}
 		}
 	}
 	return r
 }
 
-func blockIntersects(b Block, lines map[int]struct{}) bool {
-	for line := range lines {
-		if line >= b.StartLine && line <= b.EndLine {
-			return true
+func lineCoverage(blocks []Block, line int) (covered bool, ok bool) {
+	for _, b := range blocks {
+		if line < b.StartLine || line > b.EndLine {
+			continue
+		}
+		ok = true
+		if b.Count > 0 {
+			return true, true
 		}
 	}
-	return false
+	return false, ok
 }
 
 // ModulePath returns the module path from go.mod in repoRoot.

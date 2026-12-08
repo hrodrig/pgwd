@@ -10,10 +10,13 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Releas
 
 - **Env parse:** set but unparseable `PGWD_*` ints/bools/durations/JSON maps fail startup instead of silently becoming zero/false (e.g. `PGWD_INTERVAL=abc` no longer becomes one-shot). Booleans accept `on`/`off` (#78).
 - **threshold.levels:** non-empty malformed lists (root or `databases[]`) are rejected at validation before the first check (#88).
+- **Multi-DB one-shot:** exit **2** when every `databases:` target fails to connect (cron no longer reports success on total outage) (#86).
+- **`-strict`:** daemon mode logs notifier delivery failures and continues; exit **4** remains one-shot only (#85).
+- **kube port-forward:** synchronize `errOut` and wait for `ForwardPorts` after ready-timeout/stop so diagnostics are race-free (#81).
 
 ### Changed
 
-- **CI:** **Patch coverage gate (≥80%)** fails the workflow when changed coverable Go statements are below 80% (`tools/coverpatch`; required in branch rulesets). Project total stays gated by `make cover-check`. Codecov upload + `codecov.yml` remain for PR comments/UI (GitHub `codecov/patch` status is not relied on as a merge gate).
+- **CI:** **Patch coverage gate (≥80%)** fails the workflow when changed coverable Go lines are below 80% (`tools/coverpatch`; required in branch rulesets). Counts changed lines that appear in the coverprofile (not whole-function `NumStmt`). Project total stays gated by `make cover-check`. Codecov upload + `codecov.yml` remain for PR comments/UI.
 
 ### Docs
 

@@ -154,7 +154,7 @@ func parseFlags(cfg *config.Config) (showVersion bool) {
 	flag.BoolVar(&cfg.RepeatWhileFiring, "notifications-repeat-while-firing", cfg.RepeatWhileFiring, "Re-send threshold alerts every interval while bad state persists; default off = transition/escalation only (PGWD_NOTIFICATIONS_REPEAT_WHILE_FIRING)")
 	flag.IntVar(&cfg.Interval, "interval", cfg.Interval, "Run every N seconds; 0 = run once (PGWD_INTERVAL)")
 	flag.BoolVar(&cfg.DryRun, "dry-run", cfg.DryRun, "Only print, do not send notifications (PGWD_DRY_RUN)")
-	flag.BoolVar(&cfg.Strict, "strict", cfg.Strict, "Exit 4 when notifier delivery fails for a threshold event (PGWD_STRICT)")
+	flag.BoolVar(&cfg.Strict, "strict", cfg.Strict, "One-shot: exit 4 when notifier delivery fails; daemon logs and continues (PGWD_STRICT)")
 	flag.BoolVar(&cfg.EnableCollector, "enable-collector", cfg.EnableCollector, "Send anonymous usage telemetry on daemon startup (PGWD_ENABLE_COLLECTOR; default false)")
 	flag.BoolVar(&cfg.EnableUpdateCheck, "enable-update-check", cfg.EnableUpdateCheck, "Check GitHub for newer pgwd releases on daemon startup (PGWD_ENABLE_UPDATE_CHECK; default true)")
 	flag.BoolVar(&cfg.ForceNotification, "force-notification", cfg.ForceNotification, "Always send a test notification to validate delivery/format (PGWD_FORCE_NOTIFICATION)")
@@ -416,13 +416,27 @@ func Run() {
 	maybeLogConfigTrace(&cfg, configPath, loaded, len(os.Args) > 1)
 
 	prevStates := make([]string, len(targets))
-	for i, t := range targets {
-		runOneTarget(ctx, t, &cfg, senders, st, targets, &prevStates[i])
-	}
+	connectFails := runAllTargetsOnce(ctx, &cfg, senders, st, targets, prevStates)
 	if cfg.Interval <= 0 {
+		exitIfOneShotAllConnectFailed(&cfg, targets, connectFails)
 		return
 	}
 	runTickerLoop(ctx, &cfg, senders, st, targets, prevStates)
+}
+
+// runAllTargetsOnce runs one check per target and returns how many failed to connect.
+func runAllTargetsOnce(ctx context.Context, cfg *config.Config, senders []notify.Sender, st store.MetricsStorer, targets []config.DatabaseTarget, prevStates []string) int {
+	connectFails := 0
+	for i, t := range targets {
+		var memPrev *string
+		if i < len(prevStates) {
+			memPrev = &prevStates[i]
+		}
+		if runOneTarget(ctx, t, cfg, senders, st, targets, memPrev) {
+			connectFails++
+		}
+	}
+	return connectFails
 }
 
 // loadAndParseConfig reads YAML (if present), applies defaults and env, parses CLI
@@ -525,11 +539,17 @@ func setupHTTPIfConfigured(cfg *config.Config, st store.MetricsStorer) func() {
 }
 
 // exitStrictIf exits with ExitStrictNotify when -strict is set and delivery failed.
+// Daemon mode (interval > 0) logs and continues so a transient notifier outage does not kill the process (#85).
 func exitStrictIf(cfg *config.Config, deliveryFailed bool) {
-	if cfg.Strict && deliveryFailed {
-		log.Printf("pgwd: strict mode: notifier delivery failed")
-		exitFunc(ExitStrictNotify)
+	if cfg == nil || !cfg.Strict || !deliveryFailed {
+		return
 	}
+	if cfg.Interval > 0 {
+		log.Printf("pgwd: strict mode: notifier delivery failed (daemon continues)")
+		return
+	}
+	log.Printf("pgwd: strict mode: notifier delivery failed")
+	exitFunc(ExitStrictNotify)
 }
 
 // exitConnectFailureIf exits with ExitConnectFailure for single-target connect failure.
@@ -542,6 +562,19 @@ func exitConnectFailureIf(cfg *config.Config, targets []config.DatabaseTarget) {
 	if cfg != nil && cfg.Interval > 0 {
 		return
 	}
+	exitFunc(ExitConnectFailure)
+}
+
+// exitIfOneShotAllConnectFailed exits 2 when every target failed to connect in one-shot mode (#86).
+func exitIfOneShotAllConnectFailed(cfg *config.Config, targets []config.DatabaseTarget, connectFails int) {
+	if cfg == nil || cfg.Interval > 0 || len(targets) == 0 || connectFails < len(targets) {
+		return
+	}
+	if len(targets) == 1 {
+		// Single-target already exits inside handleConnectFailure / exitConnectFailureIf.
+		return
+	}
+	log.Printf("postgres connect failed for all %d databases (check URLs, connectivity, and credentials)", len(targets))
 	exitFunc(ExitConnectFailure)
 }
 
@@ -578,7 +611,8 @@ func handleConnectFailure(ctx context.Context, senders []notify.Sender, targetCf
 // runs the first check. On connect or threshold errors it notifies (if configured)
 // and returns; one-shot single-target exits the process on connect failure (daemon continues).
 // memPrev is the per-target firing latch used when no metrics store is configured (#32).
-func runOneTarget(ctx context.Context, t config.DatabaseTarget, cfg *config.Config, senders []notify.Sender, st store.MetricsStorer, targets []config.DatabaseTarget, memPrev *string) {
+// The returned bool is true when the target failed to connect (Pool/Ping).
+func runOneTarget(ctx context.Context, t config.DatabaseTarget, cfg *config.Config, senders []notify.Sender, st store.MetricsStorer, targets []config.DatabaseTarget, memPrev *string) (connectFailed bool) {
 	checkCtx, cancel := context.WithTimeout(ctx, CheckTimeout(cfg))
 	defer cancel()
 
@@ -588,14 +622,14 @@ func runOneTarget(ctx context.Context, t config.DatabaseTarget, cfg *config.Conf
 	pool, err := postgres.Pool(checkCtx, t.URL)
 	if err != nil {
 		handleConnectFailure(ctx, senders, targetCfg, runCluster, runClient, runNamespace, runDatabase, err, targets, st)
-		return
+		return true
 	}
 	defer pool.Close()
 
 	// pgxpool is lazy; Ping forces a real connection so connect failures map to exit 2 (one-shot).
 	if err := pool.Ping(checkCtx); err != nil {
 		handleConnectFailure(ctx, senders, targetCfg, runCluster, runClient, runNamespace, runDatabase, err, targets, st)
-		return
+		return true
 	}
 
 	if err := run.ApplyThresholdDefaults(checkCtx, pool, targetCfg); err != nil {
@@ -604,11 +638,12 @@ func runOneTarget(ctx context.Context, t config.DatabaseTarget, cfg *config.Conf
 		exitStrictIf(targetCfg, run.NotifyConnectFailure(nctx, senders, targetCfg, runCluster, runClient, runNamespace, runDatabase, err))
 		log.Printf("threshold config error [%s]: %v", t.Client, err)
 		exitQueryErrorIf(targetCfg, targets, true)
-		return
+		return false
 	}
 	outcome := run.MakeRunFunc(checkCtx, pool, targetCfg, senders, st, runCluster, runClient, runNamespace, runDatabase, memPrev)()
 	exitStrictIf(targetCfg, outcome.DeliveryFailed)
 	exitQueryErrorIf(targetCfg, targets, outcome.QueryFailed)
+	return false
 }
 
 // runTickerLoop repeats runOneTarget for every target every cfg.Interval seconds
@@ -621,13 +656,7 @@ func runTickerLoop(ctx context.Context, cfg *config.Config, senders []notify.Sen
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			for i, t := range targets {
-				var memPrev *string
-				if i < len(prevStates) {
-					memPrev = &prevStates[i]
-				}
-				runOneTarget(ctx, t, cfg, senders, st, targets, memPrev)
-			}
+			_ = runAllTargetsOnce(ctx, cfg, senders, st, targets, prevStates)
 		}
 	}
 }
