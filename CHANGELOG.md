@@ -20,6 +20,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Releas
 - **Notifier HTTP:** redact URL parse/create-request errors; disable redirects so Authorization/HMAC are not replayed to another host (#79).
 - **Notifier HTTP:** retry **429**; cap response body drain; Slack/Loki payloads with `"`/`\` stay valid JSON (#90).
 - **SQLite store:** open with **WAL** + **busy_timeout**; `LastStates` uses `COALESCE` for empty cluster/database and `ORDER BY ts DESC, id DESC` (#84).
+- **OpenBSD pledge:** applied **after** metrics store + HTTP setup; promises include `wpath cpath flock` (SQLite WAL); drop `proc exec` (#80).
 - **collector:** convert `ConfigFeatures` to `features` directly (staticcheck S1016).
 - **notify:** remove unused `queryLoki` helper in Loki integration test (staticcheck U1000).
 

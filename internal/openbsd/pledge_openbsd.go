@@ -9,11 +9,10 @@ import (
 )
 
 // ApplyPledge restricts process capabilities using OpenBSD pledge(2).
-// Call after setupKube/setupKubeLoki (which need exec for kubectl).
-// Promises: stdio (logging), rpath (read config file), inet (Postgres, Slack, Loki),
-// dns (resolve hostnames for Slack webhook), proc (fork), exec (Go runtime may exec).
+// Call after opening the metrics store and HTTP listener (and after setupKube*
+// when those are unused). See PledgePromises.
 func ApplyPledge() {
-	if err := unix.Pledge("stdio rpath inet dns proc exec", ""); err != nil {
+	if err := unix.Pledge(PledgePromises, ""); err != nil {
 		log.Printf("pgwd: pledge failed: %v", err)
 		// Do not fatal; pgwd can still run, just less secure
 	}

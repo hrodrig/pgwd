@@ -401,9 +401,6 @@ func Run() {
 		defer setupKube(ctx, &cfg)()
 	}
 	defer setupKubeLoki(ctx, &cfg)()
-	if cfg.KubePostgres == "" && cfg.KubeLoki == "" {
-		openbsd.ApplyPledge()
-	}
 
 	senders := run.BuildSenders(&cfg)
 	targets := cfg.Targets()
@@ -413,6 +410,7 @@ func Run() {
 	}
 	httpCleanup := setupHTTPIfConfigured(&cfg, st)
 	defer httpCleanup()
+	maybeApplyPledge(&cfg)
 	maybeLogConfigTrace(&cfg, configPath, loaded, len(os.Args) > 1)
 
 	prevStates := make([]string, len(targets))
@@ -466,6 +464,21 @@ func loadAndParseConfig() (config.Config, bool, string) {
 	config.FinalizeAfterFlags(&cfg)
 	logStartupBanner(&cfg)
 	return cfg, loaded, path
+}
+
+// maybeApplyPledge calls OpenBSD pledge after store/HTTP setup (#80).
+// Skipped when kube port-forward is enabled (needs broader capabilities).
+func maybeApplyPledge(cfg *config.Config) {
+	if cfg == nil {
+		return
+	}
+	if cfg.KubePostgres != "" {
+		return
+	}
+	if cfg.KubeLoki != "" {
+		return
+	}
+	openbsd.ApplyPledge()
 }
 
 // MaybeLogConfigTrace emits LogConfigTrace when log-level is debug.

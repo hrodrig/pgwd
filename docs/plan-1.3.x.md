@@ -170,9 +170,9 @@ Checkboxes are the 1.3 implementation list. Track A oracles may land before `v1.
 
 ### Task 4: OpenBSD pledge (#80)
 
-- [ ] Reproduce pledge kill with sqlite and `/metrics` on OpenBSD
-- [ ] Reorder pledge or add promises
-- [ ] Platform test or documented manual check
+- [x] Reorder `ApplyPledge` after store/HTTP; promises `wpath cpath flock` (drop `proc exec`)
+- [x] Unit test for `PledgePromises` contents
+- [x] Documented manual VM check in `contrib/openbsd/README.md`
 
 ### Task 5: kube timeout race (#81)
 
