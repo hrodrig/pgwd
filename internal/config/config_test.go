@@ -1177,8 +1177,11 @@ func TestApplyVisitedThresholdFlags(t *testing.T) {
 		}},
 	}
 	c.ApplyVisitedThresholdFlags(map[string]struct{}{
-		"db-threshold-levels": {},
-		"db-threshold-idle":   {},
+		"db-threshold-levels":          {},
+		"db-threshold-idle":            {},
+		"db-threshold-stale":           {},
+		"db-stale-age":                 {},
+		"db-default-threshold-percent": {},
 	})
 	if c.Databases[0].ThresholdLevels != "10,20,30" || c.Databases[1].ThresholdLevels != "10,20,30" {
 		t.Fatalf("levels not overridden: %#v %#v", c.Databases[0].ThresholdLevels, c.Databases[1].ThresholdLevels)
@@ -1186,9 +1189,11 @@ func TestApplyVisitedThresholdFlags(t *testing.T) {
 	if c.Databases[0].ThresholdIdle != 99 || c.Databases[1].ThresholdIdle != 99 {
 		t.Fatalf("idle not overridden: %d %d", c.Databases[0].ThresholdIdle, c.Databases[1].ThresholdIdle)
 	}
-	// Unvisited fields keep YAML values on entry 0.
-	if c.Databases[0].ThresholdStale != 1 || c.Databases[0].StaleAge != 100 {
-		t.Fatalf("unvisited fields changed: stale=%d age=%d", c.Databases[0].ThresholdStale, c.Databases[0].StaleAge)
+	if c.Databases[0].ThresholdStale != 7 || c.Databases[0].StaleAge != 600 {
+		t.Fatalf("stale/age not overridden: stale=%d age=%d", c.Databases[0].ThresholdStale, c.Databases[0].StaleAge)
+	}
+	if c.Databases[0].DefaultThresholdPercent != 50 {
+		t.Fatalf("percent not overridden: %d", c.Databases[0].DefaultThresholdPercent)
 	}
 
 	tgt := c.ConfigForTarget(c.Databases[0])
