@@ -53,15 +53,15 @@ diff --git a/README.md b/README.md
 func TestEvaluate_patchPct(t *testing.T) {
 	profile := map[string][]Block{
 		"internal/foo/bar.go": {
-			{StartLine: 11, EndLine: 12, Count: 1},
-			{StartLine: 20, EndLine: 20, Count: 0},
+			{StartLine: 11, EndLine: 12, NumStmt: 2, Count: 1},
+			{StartLine: 20, EndLine: 20, NumStmt: 1, Count: 0},
 		},
 	}
 	changed := map[string]map[int]struct{}{
 		"internal/foo/bar.go": {11: {}, 12: {}, 20: {}, 99: {}},
 	}
 	res := Evaluate(profile, changed)
-	// 11,12 covered; 20 uncovered; 99 not in profile → not coverable
+	// block 11–12 (2 stmts covered) + block 20 (1 stmt uncovered); line 99 ignored
 	if res.Coverable != 3 || res.Covered != 2 {
 		t.Fatalf("got %+v", res)
 	}
@@ -87,7 +87,7 @@ func TestParseProfile_stripsModule(t *testing.T) {
 	if len(blocks) != 2 {
 		t.Fatalf("got %#v", got)
 	}
-	if blocks[0].Count != 1 || blocks[1].Count != 0 {
+	if blocks[0].Count != 1 || blocks[0].NumStmt != 2 || blocks[1].Count != 0 {
 		t.Fatalf("counts: %#v", blocks)
 	}
 }

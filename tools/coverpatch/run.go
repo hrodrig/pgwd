@@ -46,14 +46,14 @@ func Run(args []string, stdout, stderr io.Writer) int {
 	}
 	res := Evaluate(prof, changed)
 	pct := res.Pct()
-	fmt.Fprintf(stdout, "Patch coverage: %.1f%% (%d/%d coverable changed statements; minimum %.0f%%)\n",
+	fmt.Fprintf(stdout, "Patch coverage: %.1f%% (%d/%d coverable statements in patch; minimum %.0f%%)\n",
 		pct, res.Covered, res.Coverable, *minPct)
 	if res.Coverable == 0 {
-		fmt.Fprintln(stdout, "No coverable changed statements; gate passes.")
+		fmt.Fprintln(stdout, "No coverable statements in patch; gate passes.")
 		return 0
 	}
 	if pct+1e-9 < *minPct {
-		fmt.Fprintf(stderr, "Error: patch coverage %.1f%% is below %.0f%% — add tests for changed lines\n", pct, *minPct)
+		fmt.Fprintf(stderr, "Error: patch coverage %.1f%% is below %.0f%% — add tests for changed code\n", pct, *minPct)
 		return 1
 	}
 	return 0

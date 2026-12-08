@@ -14,6 +14,7 @@ import (
 type Block struct {
 	StartLine int
 	EndLine   int
+	NumStmt   int
 	Count     int
 }
 
@@ -47,7 +48,7 @@ func ParseProfile(path, modulePath string) (map[string][]Block, error) {
 		if line == "" || strings.HasPrefix(line, "mode:") {
 			continue
 		}
-		file, start, end, count, err := parseProfileLine(line)
+		file, start, end, numStmt, count, err := parseProfileLine(line)
 		if err != nil {
 			return nil, err
 		}
@@ -61,6 +62,7 @@ func ParseProfile(path, modulePath string) (map[string][]Block, error) {
 		out[rel] = append(out[rel], Block{
 			StartLine: start,
 			EndLine:   end,
+			NumStmt:   numStmt,
 			Count:     count,
 		})
 	}
@@ -70,33 +72,37 @@ func ParseProfile(path, modulePath string) (map[string][]Block, error) {
 	return out, nil
 }
 
-func parseProfileLine(line string) (file string, start, end, count int, err error) {
+func parseProfileLine(line string) (file string, start, end, numStmt, count int, err error) {
 	// file.go:startLine.startCol,endLine.endCol numStmt count
 	parts := strings.Fields(line)
 	if len(parts) != 3 {
-		return "", 0, 0, 0, fmt.Errorf("coverprofile: bad line %q", line)
+		return "", 0, 0, 0, 0, fmt.Errorf("coverprofile: bad line %q", line)
+	}
+	numStmt, err = strconv.Atoi(parts[1])
+	if err != nil {
+		return "", 0, 0, 0, 0, fmt.Errorf("coverprofile numStmt: %w", err)
 	}
 	count, err = strconv.Atoi(parts[2])
 	if err != nil {
-		return "", 0, 0, 0, fmt.Errorf("coverprofile count: %w", err)
+		return "", 0, 0, 0, 0, fmt.Errorf("coverprofile count: %w", err)
 	}
 	filePart, rangePart, ok := strings.Cut(parts[0], ":")
 	if !ok {
-		return "", 0, 0, 0, fmt.Errorf("coverprofile: missing ':' in %q", line)
+		return "", 0, 0, 0, 0, fmt.Errorf("coverprofile: missing ':' in %q", line)
 	}
 	startStr, endStr, ok := strings.Cut(rangePart, ",")
 	if !ok {
-		return "", 0, 0, 0, fmt.Errorf("coverprofile: missing range in %q", line)
+		return "", 0, 0, 0, 0, fmt.Errorf("coverprofile: missing range in %q", line)
 	}
 	start, err = atoiBeforeDot(startStr)
 	if err != nil {
-		return "", 0, 0, 0, err
+		return "", 0, 0, 0, 0, err
 	}
 	end, err = atoiBeforeDot(endStr)
 	if err != nil {
-		return "", 0, 0, 0, err
+		return "", 0, 0, 0, 0, err
 	}
-	return filePart, start, end, count, nil
+	return filePart, start, end, numStmt, count, nil
 }
 
 func atoiBeforeDot(s string) (int, error) {
@@ -203,40 +209,39 @@ func isCoverableGo(path string) bool {
 	return true
 }
 
-// Evaluate intersects changed lines with coverprofile blocks.
-// A changed line is coverable only if some profile block covers it.
+// Evaluate counts coverprofile statements in blocks that intersect the patch.
+// This matches `go tool cover` statement accounting (not raw source lines).
 func Evaluate(profile map[string][]Block, changed map[string]map[int]struct{}) Result {
 	var r Result
 	for file, lines := range changed {
 		blocks := profile[filepath.ToSlash(file)]
-		if len(blocks) == 0 {
+		if len(blocks) == 0 || len(lines) == 0 {
 			continue
 		}
-		for line := range lines {
-			covered, ok := lineCoverage(blocks, line)
-			if !ok {
+		for _, b := range blocks {
+			if !blockIntersects(b, lines) {
 				continue
 			}
-			r.Coverable++
-			if covered {
-				r.Covered++
+			n := b.NumStmt
+			if n < 1 {
+				n = 1
+			}
+			r.Coverable += n
+			if b.Count > 0 {
+				r.Covered += n
 			}
 		}
 	}
 	return r
 }
 
-func lineCoverage(blocks []Block, line int) (covered bool, ok bool) {
-	for _, b := range blocks {
-		if line < b.StartLine || line > b.EndLine {
-			continue
-		}
-		ok = true
-		if b.Count > 0 {
-			return true, true
+func blockIntersects(b Block, lines map[int]struct{}) bool {
+	for line := range lines {
+		if line >= b.StartLine && line <= b.EndLine {
+			return true
 		}
 	}
-	return false, ok
+	return false
 }
 
 // ModulePath returns the module path from go.mod in repoRoot.
