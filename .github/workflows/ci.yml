@@ -15,7 +15,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 2
+          # Full history so the patch coverage gate can diff against the PR base.
+          fetch-depth: 0
 
       - name: Set up Go
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
@@ -25,15 +26,51 @@ jobs:
       - name: Run unit tests
         run: go test -race -coverprofile=coverage.out -covermode=atomic -v ./...
 
+      - name: Upload coverage artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: coverage.out
+          path: coverage.out
+          if-no-files-found: error
+
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: coverage.out
-          # Upload failures should not soft-pass; patch threshold is enforced by
-          # Codecov status codecov/patch (required in protect-develop / protect-main).
+          # Upload for PR comments/UI. Merge gate is CI "Patch coverage gate (≥80%)".
           fail_ci_if_error: true
           verbose: true
+
+  patch-cover-check:
+    name: Patch coverage gate (≥80%)
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+
+      - name: Download coverage artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: coverage.out
+
+      - name: Run patch coverage gate
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          set -euo pipefail
+          if [ -z "${BASE_SHA}" ] || [ "${BASE_SHA}" = "0000000000000000000000000000000000000000" ]; then
+            echo "No base SHA; skipping patch coverage gate"
+            exit 0
+          fi
+          go run ./tools/coverpatch -profile=coverage.out -base="${BASE_SHA}" -min=80
 
   cover-check:
     name: Coverage gate (≥80%)

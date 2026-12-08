@@ -67,6 +67,7 @@ help:
 	@echo "  $(GREEN)check-x-net-pin$(RESET)    Verify the golang.org/x/net floor in go.mod (see X_NET_MIN_VERSION)"
 	@echo "  $(GREEN)cover$(RESET)              Unit tests with coverage (coverage.out + summary line)"
 	@echo "  $(GREEN)cover-check$(RESET)        Fail if library coverage < $(COVERAGE_MIN)% (Docker + Postgres; see COVER_TEST_PKGS)"
+	@echo "  $(GREEN)cover-patch-check$(RESET)  Fail if patch coverage on changed Go lines < $(COVERAGE_MIN)% (needs coverage.out + BASE=sha)"
 	@echo "  $(GREEN)cover-integration$(RESET)  Same stack as test-integration; go test ./... with coverage (coverage-integration.out)"
 	@echo "  $(GREEN)tools$(RESET)              Install govulncheck and gocyclo to \$$GOBIN"
 	@echo "  $(GREEN)security$(RESET)           govulncheck + docker-scan (same as CI Security workflow)"
@@ -145,10 +146,17 @@ bench:
 	go test -bench=. -benchmem -run=^$$ ./internal/...
 
 # Coverage report (writes coverage.out in repo root; not part of release-check)
-.PHONY: cover cover-check cover-integration integration-compose-up integration-compose-down
+.PHONY: cover cover-check cover-patch-check cover-integration integration-compose-up integration-compose-down
 cover:
 	go test ./... -coverprofile=coverage.out -covermode=atomic
 	@go tool cover -func=coverage.out | tail -1
+
+# cover-patch-check: changed coverable Go statements >= COVERAGE_MIN%. Needs coverage.out and BASE=<git-ref>.
+# Example: make cover && make cover-patch-check BASE=origin/develop
+cover-patch-check:
+	@test -n "$(BASE)" || (echo "Error: set BASE=<git-ref> (e.g. origin/develop)"; exit 2)
+	@test -f coverage.out || (echo "Error: coverage.out missing — run make cover or go test -coverprofile=coverage.out ./..."; exit 2)
+	go run ./tools/coverpatch -profile=coverage.out -base="$(BASE)" -min=$(COVERAGE_MIN)
 
 # cover-check: library packages >= COVERAGE_MIN% (default 80). Requires Docker (Postgres for store/postgres tests).
 cover-check:
@@ -346,7 +354,7 @@ release-check:
 	@echo "All release checks passed."
 
 # Release: only from main. Requires release-check to pass. Merge develop → main, update VERSION, then: git tag v0.1.0 && make release
-.PHONY: help release snapshot dist-freebsd dist-openbsd docker-build docker-buildx-amd64 docker-buildx-amd64-push docker-scan security lint lint-fix check-x-net-pin test-integration port-openbsd-sync cover cover-check cover-integration integration-compose-up integration-compose-down tools
+.PHONY: help release snapshot dist-freebsd dist-openbsd docker-build docker-buildx-amd64 docker-buildx-amd64-push docker-scan security lint lint-fix check-x-net-pin test-integration port-openbsd-sync cover cover-check cover-patch-check cover-integration integration-compose-up integration-compose-down tools
 release: release-check
 	$(check-docker)
 	@branch=$$(git branch --show-current 2>/dev/null); \

@@ -13,7 +13,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Releas
 
 ### Changed
 
-- **CI:** Codecov **patch** coverage is configured as a blocking status (`codecov/patch`, target **≥80%** on changed lines). Project total stays gated by `make cover-check` (≥80% library packages).
+- **CI:** **Patch coverage gate (≥80%)** fails the workflow when changed coverable Go statements are below 80% (`tools/coverpatch`; required in branch rulesets). Project total stays gated by `make cover-check`. Codecov upload + `codecov.yml` remain for PR comments/UI (GitHub `codecov/patch` status is not relied on as a merge gate).
 
 ### Docs
 
