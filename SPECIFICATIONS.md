@@ -210,7 +210,7 @@ When `databases:` is non-empty in the config file, each entry is one Postgres ta
 | `notifications.generic.body_template` | string | — | Go template for custom JSON body; validated at load and on first send. |
 | `notifications.generic.hmac_secret` | string | — | HMAC-SHA256 signing key for request body. |
 | `notifications.generic.hmac_header` | string | `X-Pgwd-Signature` | Header for HMAC signature (`sha256=<hex>`). |
-| `notifications.retry.max_attempts` | int | 3 | HTTP retry attempts (5xx and network errors). |
+| `notifications.retry.max_attempts` | int | 3 | HTTP retry attempts (5xx, **429**, and network errors). |
 | `notifications.retry.initial_backoff` | duration | `1s` | Initial retry backoff. |
 | `notifications.retry.max_backoff` | duration | `10s` | Maximum retry backoff. |
 | `notifications.repeat_while_firing` | bool | false | When true, re-send connection-threshold alerts every interval while bad (v1.0). Default: transition/escalation/de-escalation only. |
@@ -389,7 +389,10 @@ Only the highest breached level fires per check cycle.
 All notifier senders (Slack, Loki, PagerDuty, Teams, generic webhook) use shared outbound HTTP with:
 
 - 30s client timeout
-- Retry on **5xx** and network errors only (4xx fails immediately)
+- Retry on **5xx**, **429**, and network errors (other 4xx fail immediately)
+- Response bodies are drained with a **64 KiB** cap before close
+- **Redirects are disabled** so Authorization / HMAC headers are never replayed to another host
+- Request construction and dial errors redact webhook paths/query to `scheme://host` (or `***`)
 - Defaults: `max_attempts=3`, `initial_backoff=1s`, `max_backoff=10s` (configurable via `notifications.retry` or CLI/env)
 - Non-2xx final response logs an error but does not fail the check
 - **TLS:** pgwd does not enforce HTTPS on operator-configured webhook URLs (Slack, Loki, Teams, generic). Use `https://` endpoints in production. PagerDuty is hardcoded to `https://events.pagerduty.com/v2/enqueue`. At startup, pgwd logs a **stderr warning** when Slack, Loki, Teams, or generic webhook URLs use `http://` to a **non-loopback** host (loopback `http://127.0.0.1` / `localhost` is not warned — e.g. kube-loki port-forward).

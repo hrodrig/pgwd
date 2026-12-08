@@ -164,9 +164,9 @@ Checkboxes are the 1.3 implementation list. Track A oracles may land before `v1.
 
 ### Task 3: Notifier and webhook hygiene (#79, #90)
 
-- [ ] Failing tests: URL parse error redaction, redirect header drop, 429 retry, drain cap, Slack/Loki escape
-- [ ] Implement
-- [ ] SPEC notify section if behavior is operator-visible
+- [x] Failing tests: URL parse error redaction, redirect header drop, 429 retry, drain cap, Slack/Loki escape
+- [x] Implement
+- [x] SPEC notify section if behavior is operator-visible
 
 ### Task 4: OpenBSD pledge (#80)
 
@@ -176,9 +176,9 @@ Checkboxes are the 1.3 implementation list. Track A oracles may land before `v1.
 
 ### Task 5: kube timeout race (#81)
 
-- [ ] Test that forces ForwardPorts write vs timeout
-- [ ] Synchronize `errOut`
-- [ ] `go test -race` on that package
+- [x] Test that forces ForwardPorts write vs timeout
+- [x] Synchronize `errOut`
+- [x] `go test -race` on that package
 
 ### Task 6: Store concurrency (#84)
 
@@ -188,10 +188,9 @@ Checkboxes are the 1.3 implementation list. Track A oracles may land before `v1.
 
 ### Task 7: Daemon exit contract (#85, #86)
 
-- [ ] `-strict` daemon does not exit 4 on one notifier failure
-- [ ] Multi-DB one-shot non-zero when every target fails
-- [ ] SPEC exit-code table
-
+- [x] `-strict` daemon does not exit 4 on one notifier failure
+- [x] Multi-DB one-shot non-zero when every target fails
+- [x] SPEC exit-code table
 ### Task 8: `/metrics` fail-closed off loopback (#89)
 
 - [ ] Lock the contract (refuse serve vs require auth)

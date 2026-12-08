@@ -3,13 +3,14 @@ package notify
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"time"
 )
 
-// RetryConfig controls transient HTTP notify retries (5xx and network errors).
+// RetryConfig controls transient HTTP notify retries (5xx, 429, and network errors).
 type RetryConfig struct {
 	MaxAttempts    int
 	InitialBackoff time.Duration
@@ -23,10 +24,40 @@ var DefaultRetryConfig = RetryConfig{
 	MaxBackoff:     10 * time.Second,
 }
 
+// maxResponseDrainBytes caps how much of an error/success body we discard (#90).
+const maxResponseDrainBytes = 64 << 10
+
+// errNotifierRedirect is returned when a notifier HTTP client would follow a redirect (#79).
+var errNotifierRedirect = errors.New("notifier HTTP redirects are disabled")
+
 var (
 	notifyRetry   = DefaultRetryConfig
-	notifyHTTPCli = &http.Client{Timeout: 30 * time.Second}
+	notifyHTTPCli = newNotifierHTTPClient(30 * time.Second)
 )
+
+func newNotifierHTTPClient(timeout time.Duration) *http.Client {
+	return &http.Client{
+		Timeout:       timeout,
+		CheckRedirect: denyNotifierRedirect,
+	}
+}
+
+func denyNotifierRedirect(_ *http.Request, _ []*http.Request) error {
+	return errNotifierRedirect
+}
+
+// withNotifierRedirectPolicy returns client with redirects denied when CheckRedirect is unset (#79).
+func withNotifierRedirectPolicy(client *http.Client) *http.Client {
+	if client == nil {
+		return notifyHTTPCli
+	}
+	if client.CheckRedirect != nil {
+		return client
+	}
+	c := *client
+	c.CheckRedirect = denyNotifierRedirect
+	return &c
+}
 
 // ApplyRetryConfig sets package-level retry behavior for outbound notifier HTTP.
 func ApplyRetryConfig(cfg RetryConfig) {
@@ -47,16 +78,14 @@ func postJSONWithRetry(ctx context.Context, url string, body []byte, setHeaders 
 }
 
 func postJSONWithRetryClient(ctx context.Context, client *http.Client, url string, body []byte, setHeaders func(*http.Request)) error {
-	if client == nil {
-		client = notifyHTTPCli
-	}
+	client = withNotifierRedirectPolicy(client)
 	var lastErr error
 	backoff := notifyRetry.InitialBackoff
 
 	for attempt := 1; attempt <= notifyRetry.MaxAttempts; attempt++ {
 		req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(body))
 		if err != nil {
-			return fmt.Errorf("create request: %w", err)
+			return fmt.Errorf("create request: %w", RedactNetError(err))
 		}
 		req.Header.Set("Content-Type", "application/json")
 		if setHeaders != nil {
@@ -67,12 +96,12 @@ func postJSONWithRetryClient(ctx context.Context, client *http.Client, url strin
 		if err != nil {
 			lastErr = fmt.Errorf("send request: %w", RedactNetError(err))
 		} else {
-			_, _ = io.Copy(io.Discard, resp.Body)
+			drainNotifyResponse(resp.Body)
 			resp.Body.Close()
 			if resp.StatusCode < 300 {
 				return nil
 			}
-			if resp.StatusCode < 500 {
+			if !retryableNotifyStatus(resp.StatusCode) {
 				return fmt.Errorf("HTTP status %d", resp.StatusCode)
 			}
 			lastErr = fmt.Errorf("HTTP status %d", resp.StatusCode)
@@ -92,6 +121,14 @@ func postJSONWithRetryClient(ctx context.Context, client *http.Client, url strin
 		}
 	}
 	return lastErr
+}
+
+func retryableNotifyStatus(code int) bool {
+	return code >= 500 || code == http.StatusTooManyRequests
+}
+
+func drainNotifyResponse(body io.Reader) {
+	_, _ = io.Copy(io.Discard, io.LimitReader(body, maxResponseDrainBytes))
 }
 
 func sleepCtx(ctx context.Context, d time.Duration) bool {
