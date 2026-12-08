@@ -401,9 +401,6 @@ func Run() {
 		defer setupKube(ctx, &cfg)()
 	}
 	defer setupKubeLoki(ctx, &cfg)()
-	if cfg.KubePostgres == "" && cfg.KubeLoki == "" {
-		openbsd.ApplyPledge()
-	}
 
 	senders := run.BuildSenders(&cfg)
 	targets := cfg.Targets()
@@ -413,6 +410,11 @@ func Run() {
 	}
 	httpCleanup := setupHTTPIfConfigured(&cfg, st)
 	defer httpCleanup()
+	// OpenBSD: pledge after store/HTTP so SQLite WAL and the listener are allowed (#80).
+	// Skip when kube port-forward is in use (needs broader capabilities).
+	if cfg.KubePostgres == "" && cfg.KubeLoki == "" {
+		openbsd.ApplyPledge()
+	}
 	maybeLogConfigTrace(&cfg, configPath, loaded, len(os.Args) > 1)
 
 	prevStates := make([]string, len(targets))
