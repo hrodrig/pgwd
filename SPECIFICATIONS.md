@@ -38,7 +38,7 @@ Documented operator-facing gaps; planned hardening is in [ROADMAP.md](ROADMAP.md
 
 | Topic | Current behavior | Planned |
 |-------|------------------|---------|
-| HTTP `/metrics` and `/healthz` auth | **`/healthz` always open.** **`/metrics` auth opt-in** (`http.metrics_token`, `http.metrics_basic_*`); empty = anonymous scrape (default for in-cluster Prometheus/Alloy) | — |
+| HTTP `/metrics` and `/healthz` auth | **`/healthz` always open.** **`/metrics` auth opt-in** (`http.metrics_token`, `http.metrics_basic_*`). Anonymous scrape is allowed **only** on loopback (`127.0.0.1` / `::1` / `localhost`). Non-loopback anonymous bind **refuses to start** (#89). | Optional TLS for `/metrics` (later) |
 | Prometheus label escaping | Full label-value sanitization (0.9.x) | Shipped |
 | Notifier transport TLS | Operator-supplied URLs; `http://` allowed for Slack, Loki, Teams, generic webhook | Startup warning for non-loopback `http://` URLs (0.9.x) |
 | Postgres query timeout | Uses caller `context`; no dedicated query timeout | Nice-to-have (0.9.x) |
@@ -499,7 +499,7 @@ Used for Kubernetes liveness/readiness probes and Prometheus scraping.
 ### Operator security
 
 - **`/healthz`:** no authentication (Kubernetes probes must work without secrets).
-- **`/metrics`:** **opt-in** authentication. With `http.metrics_token` and `http.metrics_basic_*` **unset or empty**, `/metrics` is **anonymous** — the usual in-cluster Prometheus / Grafana Alloy scrape (no credentials). When token or basic auth is configured, only `/metrics` is protected; probes still use `/healthz`.
+- **`/metrics`:** **opt-in** authentication. With `http.metrics_token` and `http.metrics_basic_*` **unset or empty**, `/metrics` is **anonymous only when `http.listen` is loopback** (`127.0.0.1`, `::1`, `localhost`). Binding all interfaces (e.g. `:8080`) or a non-loopback address **without** token/basic auth is a **config error** (startup refuses to serve) (#89). When token or basic auth is configured, only `/metrics` is protected; probes still use `/healthz`. In-cluster scrapers should use ClusterIP + NetworkPolicy and typically set a metrics token, or bind loopback behind a sidecar.
 - `/metrics` exposes **topology labels** (`client`, `cluster`, `database`) and connection counts. Prefer ClusterIP + NetworkPolicy in Kubernetes; bind to loopback on VMs when the port is not cluster-internal only.
 - **Prometheus label values** are escaped for `\`, `"`, newlines, and other control characters (0.9.x).
 

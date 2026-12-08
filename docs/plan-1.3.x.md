@@ -193,10 +193,10 @@ Checkboxes are the 1.3 implementation list. Track A oracles may land before `v1.
 - [x] SPEC exit-code table
 ### Task 8: `/metrics` fail-closed off loopback (#89)
 
-- [ ] Lock the contract (refuse serve vs require auth)
-- [ ] Tests for loopback vs non-loopback
-- [ ] Optional TLS if still in scope after the auth contract
-- [ ] CHANGELOG **Changed** + upgrade note
+- [x] Lock the contract: refuse serve (startup validation) when anonymous off loopback
+- [x] Tests for loopback vs non-loopback
+- [x] Optional TLS deferred (upgrade note); auth/bind contract ships first
+- [x] CHANGELOG **Changed** + `docs/UPGRADE-1.2-to-1.3.md`
 
 ### Task 9: Supply chain (#82, #83, G7–G9)
 
