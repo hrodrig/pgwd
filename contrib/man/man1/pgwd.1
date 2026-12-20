@@ -18,6 +18,14 @@ All options can be set via config file, CLI flag, or environment variable
 .BR PGWD_ ).
 When a config file is loaded, env vars are ignored; config file is the single source.
 When no config file exists, env vars apply. CLI flags always override.
+A set but unparseable
+.B PGWD_*
+int, bool, duration, or JSON map fails startup.
+Anonymous
+.B /metrics
+is allowed only on loopback unless
+.B http.metrics_token
+or basic auth is set; a non-loopback anonymous bind is a startup error.
 Use
 .BR \-config
 to specify a custom config path (default:

@@ -31,9 +31,9 @@ detect_platform() {
   case "$(uname -m)" in
     x86_64|amd64) _arch="amd64" ;;
     aarch64|arm64) _arch="arm64" ;;
-    armv7l|armv6l) _arch="arm" ;;
+    riscv64) _arch="riscv64" ;;
     *)
-      echo "Unsupported arch: $(uname -m)" >&2
+      echo "Unsupported arch: $(uname -m) (published archives: amd64, arm64; riscv64 on Linux/FreeBSD/OpenBSD/NetBSD)" >&2
       exit 1
       ;;
   esac
@@ -41,6 +41,21 @@ detect_platform() {
   if [ "$_os" = "windows" ]; then
     _ext="zip"
   fi
+
+  # Match GoReleaser goos/goarch (and ignore rules) in .goreleaser.yaml.
+  case "${_os}/${_arch}" in
+    linux/amd64|linux/arm64|linux/riscv64|\
+    darwin/amd64|darwin/arm64|\
+    freebsd/amd64|freebsd/arm64|freebsd/riscv64|\
+    openbsd/amd64|openbsd/arm64|openbsd/riscv64|\
+    netbsd/amd64|netbsd/arm64|netbsd/riscv64|\
+    windows/amd64|windows/arm64)
+      ;;
+    *)
+      echo "Unsupported platform: ${_os}/${_arch}" >&2
+      exit 1
+      ;;
+  esac
 
   echo "${_os} ${_arch} ${_ext}"
 }
