@@ -11,6 +11,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Releas
 - **Go toolchain:** bump to **1.27.5** (`go.mod`, Dockerfile `golang:1.27.5-alpine3.24`). Clears CI Grype/govulncheck High on 1.27.4 ([GO-2026-7051](https://pkg.go.dev/vuln/GO-2026-7051), [GO-2026-7052](https://pkg.go.dev/vuln/GO-2026-7052), GO-2026-7037, GO-2026-7038).
 - **`golang.org/x/net` floor:** `replace` pin **v0.65.0** + **`make check-x-net-pin`**. Clears [GO-2026-7051](https://pkg.go.dev/vuln/GO-2026-7051) / [GO-2026-7052](https://pkg.go.dev/vuln/GO-2026-7052) on **v0.62.0**. `go mod tidy` also raised `golang.org/x/sys` **v0.51.0**, `x/term` **v0.49.0**, and `x/text` **v0.45.0**.
 - **Supply chain:** pin Grype **`anchore/grype:v0.124.0`** and **govulncheck@v1.11.0** (CI Security + `make tools` / `docker-scan` fallback).
+- **CodeQL:** bump `github/codeql-action` **init** and **analyze** together to **v4.39.7**; Dependabot groups `github/codeql-action*` so the two steps cannot drift.
 - **install.sh:** checksum verification no longer uses `sha256sum --ignore-missing` (Linux could exit 0 when the artifact was missing from `checksums.txt`). Require an exact line for the downloaded archive.
 
 ### Fixed
