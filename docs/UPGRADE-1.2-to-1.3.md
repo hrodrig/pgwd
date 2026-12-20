@@ -107,7 +107,7 @@ Metrics SQLite opens with **WAL** and a **busy_timeout**. Ensure the directory f
 
 `scripts/install.sh` no longer uses `sha256sum --ignore-missing`. If the downloaded archive is missing from `checksums.txt`, install **fails** instead of installing unverified. Cosign remains optional when `cosign` is not on `PATH` (checksum still required).
 
-The script installs only architectures GoReleaser publishes: **amd64** and **arm64** on every supported OS, plus **riscv64** on Linux, FreeBSD, OpenBSD, and NetBSD. **arm** / `armv7` is not a published archive.
+The script installs only published archives: **amd64** and **arm64** on Linux, Darwin, FreeBSD, OpenBSD, NetBSD, and Windows; **amd64** on DragonFly and Solaris; plus **riscv64** on Linux and OpenBSD. **arm** / `armv7` is not a published archive. FreeBSD and NetBSD **riscv64** are not Go ports and are not released.
 
 ---
 
