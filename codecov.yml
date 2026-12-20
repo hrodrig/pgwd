@@ -1,0 +1,25 @@
+# Codecov: PR comments / UI. Merge gate for patch coverage is CI
+# "Patch coverage gate (≥80%)" (tools/coverpatch), not codecov/patch status.
+# Project total remains gated by `make cover-check` (≥80% library packages).
+#
+# Do not set notify.wait_for_ci / require_ci_to_pass: third-party check suites
+# (Cursor, Devin, …) often stay "queued" forever.
+coverage:
+  status:
+    project:
+      default:
+        # Informational only — hard floor is CI "Coverage gate (≥80%)".
+        informational: true
+        target: auto
+    patch:
+      default:
+        target: 80%
+        threshold: 0%
+        # Informational: this repo does not receive reliable codecov/* GitHub statuses.
+        informational: true
+        only_pulls: true
+
+comment:
+  layout: "reach,diff,flags,files"
+  behavior: default
+  require_changes: false

@@ -89,11 +89,49 @@ func TestWaitPortForwardReady_timeoutWithErrOut(t *testing.T) {
 	portForwardReadyTimeout = 20 * time.Millisecond
 	t.Cleanup(func() { portForwardReadyTimeout = prev })
 
-	var buf bytes.Buffer
-	buf.WriteString("spdy boom")
+	var buf syncedBuffer
+	_, _ = buf.Write([]byte("spdy boom"))
 	err := waitPortForwardReady(t.Context(), make(chan struct{}), make(chan struct{}), make(chan error), &buf, 9, func() {})
 	if err == nil || err.Error() == "port 9 not ready in time" {
 		t.Fatalf("want errOut in message, got %v", err)
+	}
+}
+
+func TestSyncedBuffer_concurrentWriteString(t *testing.T) {
+	var buf syncedBuffer
+	var wg sync.WaitGroup
+	for i := 0; i < 8; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for j := 0; j < 100; j++ {
+				_, _ = buf.Write([]byte("x"))
+				_ = buf.Len()
+				_ = buf.String()
+			}
+		}()
+	}
+	wg.Wait()
+	if buf.Len() != 800 {
+		t.Fatalf("Len=%d", buf.Len())
+	}
+}
+
+func TestWaitPortForwardReady_timeoutWaitsErrCh(t *testing.T) {
+	prev := portForwardReadyTimeout
+	portForwardReadyTimeout = 20 * time.Millisecond
+	t.Cleanup(func() { portForwardReadyTimeout = prev })
+
+	errCh := make(chan error)
+	var buf syncedBuffer
+	go func() {
+		time.Sleep(50 * time.Millisecond)
+		_, _ = buf.Write([]byte("late diag"))
+		errCh <- errors.New("fwd exit")
+	}()
+	err := waitPortForwardReady(t.Context(), make(chan struct{}), make(chan struct{}), errCh, &buf, 7, func() {})
+	if err == nil || !bytes.Contains([]byte(err.Error()), []byte("late diag")) {
+		t.Fatalf("want late errOut after stop, got %v", err)
 	}
 }
 

@@ -2,6 +2,7 @@ package config
 
 import (
 	"os"
+	"strings"
 	"testing"
 	"time"
 )
@@ -206,12 +207,231 @@ func TestOverrideWith(t *testing.T) {
 // ApplyEnv
 // ---------------------------------------------------------------------------
 
+func TestApplyEnv_InvalidIntervalRejected(t *testing.T) {
+	t.Setenv("PGWD_INTERVAL", "abc")
+	var cfg Config
+	err := ApplyEnv(&cfg)
+	if err == nil {
+		t.Fatal("ApplyEnv: want error for PGWD_INTERVAL=abc")
+	}
+	if !strings.Contains(err.Error(), "PGWD_INTERVAL") {
+		t.Fatalf("error = %v, want PGWD_INTERVAL", err)
+	}
+	if cfg.Interval != 0 {
+		t.Fatalf("Interval must stay unset on parse failure, got %d", cfg.Interval)
+	}
+}
+
+func TestApplyEnv_DryRunOnAccepted(t *testing.T) {
+	t.Setenv("PGWD_DRY_RUN", "on")
+	var cfg Config
+	if err := ApplyEnv(&cfg); err != nil {
+		t.Fatalf("ApplyEnv: %v", err)
+	}
+	if !cfg.DryRun {
+		t.Fatal("DryRun: want true for PGWD_DRY_RUN=on")
+	}
+}
+
+func TestApplyEnv_DryRunOffAccepted(t *testing.T) {
+	t.Setenv("PGWD_DRY_RUN", "off")
+	var cfg Config
+	cfg.DryRun = true
+	if err := ApplyEnv(&cfg); err != nil {
+		t.Fatalf("ApplyEnv: %v", err)
+	}
+	if cfg.DryRun {
+		t.Fatal("DryRun: want false for PGWD_DRY_RUN=off")
+	}
+}
+
+func TestApplyEnv_InvalidBoolRejected(t *testing.T) {
+	t.Setenv("PGWD_DRY_RUN", "maybe")
+	var cfg Config
+	err := ApplyEnv(&cfg)
+	if err == nil {
+		t.Fatal("ApplyEnv: want error for PGWD_DRY_RUN=maybe")
+	}
+	if !strings.Contains(err.Error(), "PGWD_DRY_RUN") {
+		t.Fatalf("error = %v, want PGWD_DRY_RUN", err)
+	}
+}
+
+func TestApplyEnv_InvalidValuesRejected(t *testing.T) {
+	tests := []struct {
+		name    string
+		env     map[string]string
+		wantSub string
+	}{
+		{"kube local port", map[string]string{"PGWD_KUBE_LOCAL_PORT": "nope"}, "KUBE_LOCAL_PORT"},
+		{"kube loki local port", map[string]string{"PGWD_KUBE_LOKI_LOCAL_PORT": "x"}, "KUBE_LOKI_LOCAL_PORT"},
+		{"threshold idle", map[string]string{"PGWD_DB_THRESHOLD_IDLE": "x"}, "DB_THRESHOLD_IDLE"},
+		{"stale age", map[string]string{"PGWD_DB_STALE_AGE": "x"}, "DB_STALE_AGE"},
+		{"threshold stale", map[string]string{"PGWD_DB_THRESHOLD_STALE": "x"}, "DB_THRESHOLD_STALE"},
+		{"long query min seconds", map[string]string{"PGWD_DB_LONG_QUERY_MIN_SECONDS": "x"}, "LONG_QUERY_MIN_SECONDS"},
+		{"long query cooldown", map[string]string{"PGWD_DB_LONG_QUERY_COOLDOWN_SECONDS": "x"}, "LONG_QUERY_COOLDOWN"},
+		{"long query min count", map[string]string{"PGWD_DB_LONG_QUERY_MIN_COUNT": "x"}, "LONG_QUERY_MIN_COUNT"},
+		{"confirm alert", map[string]string{"PGWD_CONFIRM_ALERT": "x"}, "CONFIRM_ALERT"},
+		{"confirm ok", map[string]string{"PGWD_CONFIRM_OK": "x"}, "CONFIRM_OK"},
+		{"sqlite max metrics", map[string]string{"PGWD_SQLITE_MAX_METRICS": "x"}, "SQLITE_MAX_METRICS"},
+		{"pagerduty enabled", map[string]string{"PGWD_NOTIFICATIONS_PAGERDUTY_ENABLED": "maybe"}, "PAGERDUTY_ENABLED"},
+		{"teams enabled", map[string]string{"PGWD_NOTIFICATIONS_TEAMS_ENABLED": "maybe"}, "TEAMS_ENABLED"},
+		{"generic enabled", map[string]string{"PGWD_NOTIFICATIONS_GENERIC_ENABLED": "maybe"}, "GENERIC_ENABLED"},
+		{"generic headers json", map[string]string{"PGWD_NOTIFICATIONS_GENERIC_HEADERS": "{"}, "GENERIC_HEADERS"},
+		{"generic extra fields json", map[string]string{"PGWD_NOTIFICATIONS_GENERIC_EXTRA_FIELDS": "["}, "GENERIC_EXTRA_FIELDS"},
+		{"retry attempts", map[string]string{"PGWD_NOTIFICATIONS_RETRY_MAX_ATTEMPTS": "x"}, "RETRY_MAX_ATTEMPTS"},
+		{"retry initial backoff", map[string]string{"PGWD_NOTIFICATIONS_RETRY_INITIAL_BACKOFF": "fast"}, "RETRY_INITIAL_BACKOFF"},
+		{"retry max backoff", map[string]string{"PGWD_NOTIFICATIONS_RETRY_MAX_BACKOFF": "slow"}, "RETRY_MAX_BACKOFF"},
+		{"repeat while firing", map[string]string{"PGWD_NOTIFICATIONS_REPEAT_WHILE_FIRING": "maybe"}, "REPEAT_WHILE_FIRING"},
+		{"strict", map[string]string{"PGWD_STRICT": "maybe"}, "STRICT"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			for k, v := range tt.env {
+				t.Setenv(k, v)
+			}
+			var cfg Config
+			err := ApplyEnv(&cfg)
+			if err == nil {
+				t.Fatal("ApplyEnv: want error")
+			}
+			if !strings.Contains(err.Error(), tt.wantSub) {
+				t.Fatalf("error = %v, want substring %q", err, tt.wantSub)
+			}
+		})
+	}
+}
+
+func TestApplyEnv_NotifierBoolsAndRetryOK(t *testing.T) {
+	t.Setenv("PGWD_NOTIFICATIONS_PAGERDUTY_ENABLED", "on")
+	t.Setenv("PGWD_NOTIFICATIONS_TEAMS_ENABLED", "yes")
+	t.Setenv("PGWD_NOTIFICATIONS_GENERIC_ENABLED", "1")
+	t.Setenv("PGWD_NOTIFICATIONS_GENERIC_JSON_KEY", "payload")
+	t.Setenv("PGWD_NOTIFICATIONS_GENERIC_BODY_TEMPLATE", `{"x":1}`)
+	t.Setenv("PGWD_NOTIFICATIONS_GENERIC_HMAC_SECRET", "sec")
+	t.Setenv("PGWD_NOTIFICATIONS_GENERIC_HMAC_HEADER", "X-Sig")
+	t.Setenv("PGWD_NOTIFICATIONS_GENERIC_HEADERS", `{"X-A":"b"}`)
+	t.Setenv("PGWD_NOTIFICATIONS_GENERIC_EXTRA_FIELDS", `{"k":"v"}`)
+	t.Setenv("PGWD_NOTIFICATIONS_RETRY_MAX_ATTEMPTS", "3")
+	t.Setenv("PGWD_NOTIFICATIONS_RETRY_INITIAL_BACKOFF", "100ms")
+	t.Setenv("PGWD_NOTIFICATIONS_RETRY_MAX_BACKOFF", "2s")
+	t.Setenv("PGWD_NOTIFICATIONS_REPEAT_WHILE_FIRING", "off")
+
+	var cfg Config
+	if err := ApplyEnv(&cfg); err != nil {
+		t.Fatalf("ApplyEnv: %v", err)
+	}
+	if !cfg.PagerDutyEnabled || !cfg.TeamsEnabled || !cfg.GenericEnabled {
+		t.Fatalf("enabled flags: pd=%v teams=%v generic=%v", cfg.PagerDutyEnabled, cfg.TeamsEnabled, cfg.GenericEnabled)
+	}
+	if cfg.GenericJSONKey != "payload" || cfg.GenericHMACSecret != "sec" || cfg.GenericHMACHeader != "X-Sig" {
+		t.Fatalf("generic fields: key=%q hmac=%q header=%q", cfg.GenericJSONKey, cfg.GenericHMACSecret, cfg.GenericHMACHeader)
+	}
+	if cfg.GenericHeaders["X-A"] != "b" || cfg.GenericExtraFields["k"] != "v" {
+		t.Fatalf("json maps: headers=%v extra=%v", cfg.GenericHeaders, cfg.GenericExtraFields)
+	}
+	if cfg.RetryMaxAttempts != 3 || cfg.RetryInitialBackoff != 100*time.Millisecond || cfg.RetryMaxBackoff != 2*time.Second {
+		t.Fatalf("retry: attempts=%d initial=%v max=%v", cfg.RetryMaxAttempts, cfg.RetryInitialBackoff, cfg.RetryMaxBackoff)
+	}
+	if cfg.RepeatWhileFiring {
+		t.Fatal("RepeatWhileFiring: want false for off")
+	}
+}
+
+func TestApplyEnv_SqliteAndHTTPOK(t *testing.T) {
+	t.Setenv("PGWD_SQLITE_PATH", "/tmp/pgwd.db")
+	t.Setenv("PGWD_SQLITE_MAX_METRICS", "100")
+	t.Setenv("PGWD_SQLITE_STALE_AGE", "3600")
+	t.Setenv("PGWD_CONFIRM_ALERT", "2")
+	t.Setenv("PGWD_CONFIRM_OK", "3")
+	t.Setenv("PGWD_HTTP_LISTEN", ":9090")
+	t.Setenv("PGWD_HTTP_BASE_PATH", "/api")
+	t.Setenv("PGWD_HTTP_HEALTHZ_PATH", "/h")
+	t.Setenv("PGWD_HTTP_METRICS_PATH", "/m")
+	t.Setenv("PGWD_HTTP_METRICS_TOKEN", "tok")
+	t.Setenv("PGWD_HTTP_METRICS_BASIC_USER", "u")
+	t.Setenv("PGWD_HTTP_METRICS_BASIC_PASSWORD", "p")
+
+	var cfg Config
+	if err := ApplyEnv(&cfg); err != nil {
+		t.Fatalf("ApplyEnv: %v", err)
+	}
+	if cfg.SqlitePath == "" || cfg.ConfirmAlert != 2 || cfg.ConfirmOk != 3 {
+		t.Fatalf("sqlite/confirm: path=%q alert=%d ok=%d", cfg.SqlitePath, cfg.ConfirmAlert, cfg.ConfirmOk)
+	}
+	if cfg.HTTPListen != ":9090" || cfg.HTTPMetricsToken != "tok" || cfg.HTTPMetricsBasicUser != "u" {
+		t.Fatalf("http: listen=%q token=%q user=%q", cfg.HTTPListen, cfg.HTTPMetricsToken, cfg.HTTPMetricsBasicUser)
+	}
+}
+
+func TestApplyEnv_MetricsStoreLongQueryBehaviourOK(t *testing.T) {
+	t.Setenv("PGWD_METRICS_STORE_DRIVER", "postgres")
+	t.Setenv("PGWD_METRICS_STORE_DSN", "postgres://x")
+	t.Setenv("PGWD_EXPORT_METRICS_FORMAT", "csv")
+	t.Setenv("PGWD_EXPORT_METRICS_DESTINATION", "/tmp/out.csv")
+	t.Setenv("PGWD_DB_LONG_QUERY_MIN_SECONDS", "30")
+	t.Setenv("PGWD_DB_LONG_QUERY_COOLDOWN_SECONDS", "60")
+	t.Setenv("PGWD_DB_LONG_QUERY_MIN_COUNT", "2")
+	t.Setenv("PGWD_FORCE_NOTIFICATION", "on")
+	t.Setenv("PGWD_VALIDATE_K8S_ACCESS", "true")
+	t.Setenv("PGWD_ENABLE_COLLECTOR", "yes")
+	t.Setenv("PGWD_ENABLE_UPDATE_CHECK", "off")
+	t.Setenv("PGWD_LOG_LEVEL", "debug")
+	t.Setenv("PGWD_TEST_MAX_CONNECTIONS", "50")
+
+	var cfg Config
+	if err := ApplyEnv(&cfg); err != nil {
+		t.Fatalf("ApplyEnv: %v", err)
+	}
+	if cfg.MetricsStoreDriver != "postgres" || cfg.ExportMetricsFormat != "csv" {
+		t.Fatalf("metrics store/export: driver=%q format=%q", cfg.MetricsStoreDriver, cfg.ExportMetricsFormat)
+	}
+	if cfg.LongQueryMinSeconds != 30 || cfg.LongQueryMinCount != 2 {
+		t.Fatalf("long query: min=%d count=%d", cfg.LongQueryMinSeconds, cfg.LongQueryMinCount)
+	}
+	if !cfg.ForceNotification || !cfg.ValidateK8sAccess || !cfg.EnableCollector || cfg.EnableUpdateCheck {
+		t.Fatalf("behaviour flags: force=%v k8s=%v coll=%v update=%v", cfg.ForceNotification, cfg.ValidateK8sAccess, cfg.EnableCollector, cfg.EnableUpdateCheck)
+	}
+	if cfg.LogLevel != "debug" || cfg.TestMaxConnections != 50 {
+		t.Fatalf("log/testMax: level=%q max=%d", cfg.LogLevel, cfg.TestMaxConnections)
+	}
+}
+
+func TestSilentEnvWrappers_InvalidFallsBack(t *testing.T) {
+	t.Setenv("PGWD_INTERVAL", "abc")
+	if got := envInt("INTERVAL", 9); got != 9 {
+		t.Fatalf("envInt fallback: got %d want 9", got)
+	}
+	t.Setenv("PGWD_DRY_RUN", "maybe")
+	if got := envBool("DRY_RUN", true); !got {
+		t.Fatal("envBool fallback: want default true")
+	}
+	t.Setenv("PGWD_NOTIFICATIONS_RETRY_INITIAL_BACKOFF", "fast")
+	if got := envDuration("NOTIFICATIONS_RETRY_INITIAL_BACKOFF", time.Second); got != time.Second {
+		t.Fatalf("envDuration fallback: got %v", got)
+	}
+	t.Setenv("PGWD_NOTIFICATIONS_RETRY_INITIAL_BACKOFF", "50ms")
+	if got := envDuration("NOTIFICATIONS_RETRY_INITIAL_BACKOFF", time.Second); got != 50*time.Millisecond {
+		t.Fatalf("envDuration success: got %v", got)
+	}
+	t.Setenv("PGWD_NOTIFICATIONS_GENERIC_HEADERS", "{")
+	if got := envJSONMap("NOTIFICATIONS_GENERIC_HEADERS"); got != nil {
+		t.Fatalf("envJSONMap fallback: got %v", got)
+	}
+	t.Setenv("PGWD_NOTIFICATIONS_GENERIC_HEADERS", `{"a":"b"}`)
+	if got := envJSONMap("NOTIFICATIONS_GENERIC_HEADERS"); got["a"] != "b" {
+		t.Fatalf("envJSONMap success: got %v", got)
+	}
+}
+
 func TestApplyEnv_DBAndContext(t *testing.T) {
 	t.Setenv("PGWD_DB_URL", "postgres://envhost/envdb")
 	t.Setenv("PGWD_CLIENT", "my-client")
 
 	var cfg Config
-	ApplyEnv(&cfg)
+	if err := ApplyEnv(&cfg); err != nil {
+		t.Fatalf("ApplyEnv: %v", err)
+	}
 
 	if cfg.DBURL != "postgres://envhost/envdb" {
 		t.Errorf("DBURL: got %q", cfg.DBURL)
@@ -230,7 +450,9 @@ func TestApplyEnv_Kube(t *testing.T) {
 	t.Setenv("PGWD_KUBE_LOKI_REMOTE_PORT", "3201")
 
 	var cfg Config
-	ApplyEnv(&cfg)
+	if err := ApplyEnv(&cfg); err != nil {
+		t.Fatalf("ApplyEnv: %v", err)
+	}
 
 	if cfg.KubePostgres != "ns/svc/pg" {
 		t.Errorf("KubePostgres: got %q", cfg.KubePostgres)
@@ -260,7 +482,9 @@ func TestApplyEnv_Thresholds(t *testing.T) {
 	t.Setenv("PGWD_DB_DEFAULT_THRESHOLD_PERCENT", "75")
 
 	var cfg Config
-	ApplyEnv(&cfg)
+	if err := ApplyEnv(&cfg); err != nil {
+		t.Fatalf("ApplyEnv: %v", err)
+	}
 
 	if cfg.ThresholdIdle != 30 {
 		t.Errorf("ThresholdIdle: got %d", cfg.ThresholdIdle)
@@ -288,7 +512,9 @@ func TestApplyEnv_Notifiers(t *testing.T) {
 	t.Setenv("PGWD_NOTIFICATIONS_REPEAT_WHILE_FIRING", "true")
 
 	var cfg Config
-	ApplyEnv(&cfg)
+	if err := ApplyEnv(&cfg); err != nil {
+		t.Fatalf("ApplyEnv: %v", err)
+	}
 
 	if cfg.SlackWebhook != "https://hooks.slack.com/test" {
 		t.Errorf("SlackWebhook: got %q", cfg.SlackWebhook)
@@ -315,7 +541,9 @@ func TestApplyEnv_PagerDutyNotifier(t *testing.T) {
 	t.Setenv("PGWD_NOTIFICATIONS_PAGERDUTY_SEVERITY", "critical")
 	t.Setenv("PGWD_NOTIFICATIONS_PAGERDUTY_SOURCE", "pgwd-test")
 	var cfg Config
-	ApplyEnv(&cfg)
+	if err := ApplyEnv(&cfg); err != nil {
+		t.Fatalf("ApplyEnv: %v", err)
+	}
 	ApplyDefaults(&cfg)
 	if !cfg.PagerDutyEnabled || cfg.PagerDutyRoutingKey != "pd-rk" {
 		t.Fatalf("enabled=%v routing_key=%q", cfg.PagerDutyEnabled, cfg.PagerDutyRoutingKey)
@@ -328,7 +556,9 @@ func TestApplyEnv_PagerDutyNotifier(t *testing.T) {
 func TestApplyEnv_TeamsNotifier(t *testing.T) {
 	t.Setenv("PGWD_NOTIFICATIONS_TEAMS_WEBHOOK", "https://teams.example/hook")
 	var cfg Config
-	ApplyEnv(&cfg)
+	if err := ApplyEnv(&cfg); err != nil {
+		t.Fatalf("ApplyEnv: %v", err)
+	}
 	ApplyDefaults(&cfg)
 	if !cfg.TeamsEnabled || cfg.TeamsWebhook != "https://teams.example/hook" {
 		t.Fatalf("enabled=%v webhook=%q", cfg.TeamsEnabled, cfg.TeamsWebhook)
@@ -341,7 +571,9 @@ func TestApplyEnv_GenericNotifier(t *testing.T) {
 	t.Setenv("PGWD_NOTIFICATIONS_GENERIC_HEADERS", `{"Authorization":"Bearer tok"}`)
 	t.Setenv("PGWD_NOTIFICATIONS_GENERIC_EXTRA_FIELDS", `{"source":"pgwd"}`)
 	var cfg Config
-	ApplyEnv(&cfg)
+	if err := ApplyEnv(&cfg); err != nil {
+		t.Fatalf("ApplyEnv: %v", err)
+	}
 	ApplyDefaults(&cfg)
 	if !cfg.GenericEnabled || cfg.GenericWebhookURL != "https://api.example/hook" {
 		t.Fatalf("enabled=%v url=%q", cfg.GenericEnabled, cfg.GenericWebhookURL)
@@ -362,7 +594,9 @@ func TestApplyEnv_NotifyRetry(t *testing.T) {
 	t.Setenv("PGWD_NOTIFICATIONS_RETRY_INITIAL_BACKOFF", "2s")
 	t.Setenv("PGWD_NOTIFICATIONS_RETRY_MAX_BACKOFF", "30s")
 	var cfg Config
-	ApplyEnv(&cfg)
+	if err := ApplyEnv(&cfg); err != nil {
+		t.Fatalf("ApplyEnv: %v", err)
+	}
 	ApplyDefaults(&cfg)
 	if cfg.RetryMaxAttempts != 5 {
 		t.Fatalf("max_attempts=%d", cfg.RetryMaxAttempts)
@@ -381,7 +615,9 @@ func TestApplyEnv_SqliteAndHTTP(t *testing.T) {
 	t.Setenv("PGWD_HTTP_LISTEN", ":9090")
 
 	var cfg Config
-	ApplyEnv(&cfg)
+	if err := ApplyEnv(&cfg); err != nil {
+		t.Fatalf("ApplyEnv: %v", err)
+	}
 
 	if cfg.SqlitePath != "/tmp/pgwd.db" {
 		t.Errorf("SqlitePath: got %q", cfg.SqlitePath)
@@ -419,7 +655,9 @@ func TestApplyEnv_HTTPPathOverrides(t *testing.T) {
 	t.Setenv("PGWD_HTTP_METRICS_PATH", "/m")
 
 	var cfg Config
-	ApplyEnv(&cfg)
+	if err := ApplyEnv(&cfg); err != nil {
+		t.Fatalf("ApplyEnv: %v", err)
+	}
 
 	if cfg.HTTPBasePath != "/custom" {
 		t.Errorf("HTTPBasePath override: got %q", cfg.HTTPBasePath)
@@ -441,7 +679,9 @@ func TestApplyEnv_Behaviour(t *testing.T) {
 	t.Setenv("PGWD_LOG_LEVEL", "debug")
 
 	var cfg Config
-	ApplyEnv(&cfg)
+	if err := ApplyEnv(&cfg); err != nil {
+		t.Fatalf("ApplyEnv: %v", err)
+	}
 
 	if cfg.Interval != 60 {
 		t.Errorf("Interval: got %d", cfg.Interval)
@@ -466,7 +706,9 @@ func TestApplyEnv_Behaviour(t *testing.T) {
 func TestApplyEnv_LogLevelNormalized(t *testing.T) {
 	t.Setenv("PGWD_LOG_LEVEL", "warn")
 	var cfg Config
-	ApplyEnv(&cfg)
+	if err := ApplyEnv(&cfg); err != nil {
+		t.Fatalf("ApplyEnv: %v", err)
+	}
 	if cfg.LogLevel != "info" {
 		t.Errorf("LogLevel should normalize to info for invalid value: got %q", cfg.LogLevel)
 	}
@@ -478,7 +720,9 @@ func TestApplyEnv_DoesNotOverrideUnsetVars(t *testing.T) {
 		ThresholdIdle: 42,
 		SlackWebhook:  "https://keep",
 	}
-	ApplyEnv(&cfg)
+	if err := ApplyEnv(&cfg); err != nil {
+		t.Fatalf("ApplyEnv: %v", err)
+	}
 
 	if cfg.DBURL != "postgres://keep-me" {
 		t.Errorf("DBURL should be preserved when env unset: got %q", cfg.DBURL)
@@ -910,5 +1154,65 @@ func TestDatabaseNameFromURL(t *testing.T) {
 				t.Errorf("databaseNameFromURL(%q) = %q, want %q", tt.url, got, tt.want)
 			}
 		})
+	}
+}
+
+func TestApplyVisitedThresholdFlags(t *testing.T) {
+	c := Config{
+		ThresholdIdle:           99,
+		ThresholdStale:          7,
+		StaleAge:                600,
+		ThresholdLevels:         "10,20,30",
+		DefaultThresholdPercent: 50,
+		Databases: []DatabaseTarget{{
+			URL:                     "postgres://a/db",
+			ThresholdIdle:           1,
+			ThresholdStale:          1,
+			StaleAge:                100,
+			ThresholdLevels:         "70,80,90",
+			DefaultThresholdPercent: 80,
+		}, {
+			URL:             "postgres://b/db",
+			ThresholdLevels: "75,85,95",
+		}},
+	}
+	c.ApplyVisitedThresholdFlags(map[string]struct{}{
+		"db-threshold-levels":          {},
+		"db-threshold-idle":            {},
+		"db-threshold-stale":           {},
+		"db-stale-age":                 {},
+		"db-default-threshold-percent": {},
+	})
+	if c.Databases[0].ThresholdLevels != "10,20,30" || c.Databases[1].ThresholdLevels != "10,20,30" {
+		t.Fatalf("levels not overridden: %#v %#v", c.Databases[0].ThresholdLevels, c.Databases[1].ThresholdLevels)
+	}
+	if c.Databases[0].ThresholdIdle != 99 || c.Databases[1].ThresholdIdle != 99 {
+		t.Fatalf("idle not overridden: %d %d", c.Databases[0].ThresholdIdle, c.Databases[1].ThresholdIdle)
+	}
+	if c.Databases[0].ThresholdStale != 7 || c.Databases[0].StaleAge != 600 {
+		t.Fatalf("stale/age not overridden: stale=%d age=%d", c.Databases[0].ThresholdStale, c.Databases[0].StaleAge)
+	}
+	if c.Databases[0].DefaultThresholdPercent != 50 {
+		t.Fatalf("percent not overridden: %d", c.Databases[0].DefaultThresholdPercent)
+	}
+
+	tgt := c.ConfigForTarget(c.Databases[0])
+	if tgt.ThresholdLevels != "10,20,30" || tgt.ThresholdIdle != 99 {
+		t.Fatalf("ConfigForTarget: levels=%q idle=%d", tgt.ThresholdLevels, tgt.ThresholdIdle)
+	}
+
+	c.KubePostgres = "ns/svc/pg"
+	c.PromoteSingleDatabaseForKube()
+	if c.ThresholdLevels != "10,20,30" || c.ThresholdIdle != 99 {
+		t.Fatalf("Promote after CLI override: levels=%q idle=%d", c.ThresholdLevels, c.ThresholdIdle)
+	}
+}
+
+func TestApplyVisitedThresholdFlags_noop(t *testing.T) {
+	c := Config{Databases: []DatabaseTarget{{ThresholdLevels: "70,80,90"}}}
+	c.ApplyVisitedThresholdFlags(nil)
+	c.ApplyVisitedThresholdFlags(map[string]struct{}{"interval": {}})
+	if c.Databases[0].ThresholdLevels != "70,80,90" {
+		t.Fatal("want unchanged")
 	}
 }

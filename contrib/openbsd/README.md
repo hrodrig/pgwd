@@ -70,6 +70,16 @@ Then restart: `rcctl restart pgwd`. View logs with:
 tail -f /var/log/daemon
 ```
 
+## pledge(2)
+
+On OpenBSD, after the metrics store and optional HTTP `/metrics` listener are opened, pgwd calls **`pledge`** with:
+
+`stdio rpath wpath cpath flock inet dns`
+
+That set allows SQLite **WAL** files (`wpath`/`cpath`/`flock`) and outbound notify sockets. **`proc`/`exec` are not pledged** (normal daemon path does not need them). When **`-kube-postgres`** or **`-kube-loki`** is set, pledge is **skipped**.
+
+**Manual check (OpenBSD VM):** configure `sqlite.path` and `http.listen`, start pgwd, confirm it stays up (`rcctl check pgwd` / no `Abort trap` in `/var/log/daemon`), scrape `/metrics` while checks run. See [DEBUG-VM.md](DEBUG-VM.md).
+
 ## Kubernetes (kube-postgres, kube-loki)
 
 **Use case:** pgwd runs on an external VPS (e.g. OpenBSD) with a kubeconfig that has access to the cluster. Postgres and Loki run inside the cluster. pgwd uses `kubectl port-forward` to reach both and sends alerts to Loki and Slack. In Grafana, filter by the `client` label to see logs from this instance.

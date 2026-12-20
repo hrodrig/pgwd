@@ -114,21 +114,7 @@ func CollectWithUpdate(info BuildInfo, cfg ConfigFeatures, debug bool) {
 func createBody(info BuildInfo, cfg ConfigFeatures) (*bytes.Buffer, error) {
 	hash := hashConfig(cfg)
 
-	f := features{
-		MultiDB:            cfg.MultiDB,
-		UsesLevelMode:      cfg.UsesLevelMode,
-		LongQueryEnabled:   cfg.LongQueryEnabled,
-		HasSlack:           cfg.HasSlack,
-		HasLoki:            cfg.HasLoki,
-		HasKubePostgres:    cfg.HasKubePostgres,
-		HasKubeLoki:        cfg.HasKubeLoki,
-		HasSQLiteStore:     cfg.HasSQLiteStore,
-		HasSQLMetricsStore: cfg.HasSQLMetricsStore,
-		HasHTTPListen:      cfg.HasHTTPListen,
-		ConfirmAlertGT1:    cfg.ConfirmAlertGT1,
-		ConfirmOkGT1:       cfg.ConfirmOkGT1,
-		DryRun:             cfg.DryRun,
-	}
+	f := features(cfg)
 
 	d := &data{
 		Version:   info.Version,

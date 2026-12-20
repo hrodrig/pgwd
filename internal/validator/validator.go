@@ -10,50 +10,39 @@ import (
 	"text/template"
 
 	"github.com/hrodrig/pgwd/internal/config"
+	"github.com/hrodrig/pgwd/internal/httpsrv"
 	"github.com/hrodrig/pgwd/internal/kube"
 	"github.com/hrodrig/pgwd/internal/metricsstore"
 )
 
-// Validate runs all config validations. Returns the first error encountered.
-func Validate(cfg *config.Config) error {
-	if err := ValidateRemovedThresholdEnv(); err != nil {
-		return err
-	}
-	if err := ValidateRemovedNotifyOnConnectFailureEnv(); err != nil {
-		return err
-	}
-	if err := ValidateDatabases(cfg); err != nil {
-		return err
-	}
-	if err := ValidateDBURL(cfg); err != nil {
-		return err
-	}
-	if err := ValidateClient(cfg); err != nil {
-		return err
-	}
-	WarnNotifierTLS(cfg)
-	if err := ValidateStale(cfg); err != nil {
-		return err
-	}
-	if err := ValidateNotifiers(cfg); err != nil {
-		return err
-	}
-	if err := ValidateKubePostgres(cfg); err != nil {
-		return err
-	}
-	if err := ValidateKubePostgresFormat(cfg); err != nil {
-		return err
-	}
-	if err := ValidateKubeLoki(cfg); err != nil {
-		return err
-	}
-	if err := ValidateMetricsStore(cfg); err != nil {
-		return err
-	}
-	if err := ValidateLongQueryAlerts(cfg); err != nil {
-		return err
+func firstErr(fns ...func() error) error {
+	for _, fn := range fns {
+		if err := fn(); err != nil {
+			return err
+		}
 	}
 	return nil
+}
+
+// Validate runs all config validations. Returns the first error encountered.
+func Validate(cfg *config.Config) error {
+	WarnNotifierTLS(cfg)
+	return firstErr(
+		ValidateRemovedThresholdEnv,
+		ValidateRemovedNotifyOnConnectFailureEnv,
+		func() error { return ValidateDatabases(cfg) },
+		func() error { return ValidateDBURL(cfg) },
+		func() error { return ValidateClient(cfg) },
+		func() error { return ValidateStale(cfg) },
+		func() error { return ValidateThresholdLevels(cfg) },
+		func() error { return ValidateNotifiers(cfg) },
+		func() error { return ValidateKubePostgres(cfg) },
+		func() error { return ValidateKubePostgresFormat(cfg) },
+		func() error { return ValidateKubeLoki(cfg) },
+		func() error { return ValidateMetricsStore(cfg) },
+		func() error { return ValidateLongQueryAlerts(cfg) },
+		func() error { return httpsrv.ValidateMetricsBind(cfg) },
+	)
 }
 
 // WarnNotifierTLS logs a startup warning when notifier URLs use plain HTTP (non-loopback).
@@ -136,6 +125,20 @@ func ValidateDBURL(cfg *config.Config) error {
 	}
 	if cfg.DBURL == "" {
 		return fmt.Errorf("pgwd: missing database URL: set PGWD_DB_URL or -db-url")
+	}
+	return nil
+}
+
+// ValidateThresholdLevels rejects non-empty but malformed threshold.levels
+// (root and per-databases entry) so startup fails before the first check.
+func ValidateThresholdLevels(cfg *config.Config) error {
+	if config.ThresholdLevelsSetButInvalid(cfg.ThresholdLevels) {
+		return fmt.Errorf("pgwd: invalid threshold.levels %q; need at least 3 ascending integers from 1 to 100 (e.g. 75,85,95)", cfg.ThresholdLevels)
+	}
+	for i, t := range cfg.Databases {
+		if config.ThresholdLevelsSetButInvalid(t.ThresholdLevels) {
+			return fmt.Errorf("pgwd: databases[%d]: invalid threshold.levels %q; need at least 3 ascending integers from 1 to 100 (e.g. 75,85,95)", i, t.ThresholdLevels)
+		}
 	}
 	return nil
 }

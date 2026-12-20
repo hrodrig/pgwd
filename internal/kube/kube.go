@@ -341,7 +341,7 @@ func maintainPortForwardWith(ctx context.Context, stopCh <-chan struct{}, firstR
 	}
 }
 
-func newPortForwarder(kubeContext, namespace, podName string, localPort, remotePort int, sessionStop, readyCh chan struct{}, errOut *bytes.Buffer) (*portforward.PortForwarder, error) {
+func newPortForwarder(kubeContext, namespace, podName string, localPort, remotePort int, sessionStop, readyCh chan struct{}, errOut io.Writer) (*portforward.PortForwarder, error) {
 	config, err := getConfig(kubeContext)
 	if err != nil {
 		return nil, fmt.Errorf("load kubeconfig: %w", err)
@@ -365,6 +365,37 @@ func newPortForwarder(kubeContext, namespace, podName string, localPort, remoteP
 	return pf, nil
 }
 
+// syncedBuffer is a mutex-guarded bytes.Buffer safe for concurrent Write (ForwardPorts)
+// and Len/String (waitPortForwardReady) (#81).
+type syncedBuffer struct {
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+func (s *syncedBuffer) Write(p []byte) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.buf.Write(p)
+}
+
+func (s *syncedBuffer) Len() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.buf.Len()
+}
+
+func (s *syncedBuffer) String() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.buf.String()
+}
+
+// errOutSnapshot is read after ForwardPorts may have written diagnostics.
+type errOutSnapshot interface {
+	Len() int
+	String() string
+}
+
 func closeOnce(ch chan struct{}) {
 	select {
 	case <-ch:
@@ -373,27 +404,42 @@ func closeOnce(ch chan struct{}) {
 	}
 }
 
-func waitPortForwardReady(ctx context.Context, stopCh, readyCh <-chan struct{}, errCh <-chan error, errOut *bytes.Buffer, localPort int, stopSession func()) error {
+func waitPortForwardReady(ctx context.Context, stopCh, readyCh <-chan struct{}, errCh <-chan error, errOut errOutSnapshot, localPort int, stopSession func()) error {
 	select {
 	case <-readyCh:
 		return nil
 	case err := <-errCh:
-		if errOut.Len() > 0 {
-			return fmt.Errorf("%w: %s", err, errOut.String())
-		}
-		return err
+		return wrapPortForwardErr(err, errOut)
 	case <-stopCh:
 		stopSession()
+		waitErrCh(errCh)
 		return errPortForwardStopped
 	case <-ctx.Done():
 		stopSession()
+		waitErrCh(errCh)
 		return ctx.Err()
 	case <-time.After(portForwardReadyTimeout):
 		stopSession()
-		if errOut.Len() > 0 {
+		waitErrCh(errCh)
+		if errOut != nil && errOut.Len() > 0 {
 			return fmt.Errorf("port %d not ready: %s", localPort, errOut.String())
 		}
 		return fmt.Errorf("port %d not ready in time", localPort)
+	}
+}
+
+func wrapPortForwardErr(err error, errOut errOutSnapshot) error {
+	if errOut != nil && errOut.Len() > 0 {
+		return fmt.Errorf("%w: %s", err, errOut.String())
+	}
+	return err
+}
+
+// waitErrCh waits briefly for ForwardPorts to finish after stopSession so errOut is stable (#81).
+func waitErrCh(errCh <-chan error) {
+	select {
+	case <-errCh:
+	case <-time.After(250 * time.Millisecond):
 	}
 }
 
@@ -422,7 +468,7 @@ func runPortForwardSession(ctx context.Context, stopCh <-chan struct{}, firstRea
 	}
 	sessionStop := make(chan struct{})
 	readyCh := make(chan struct{})
-	var errOut bytes.Buffer
+	var errOut syncedBuffer
 	pf, err := newPortForwarder(kubeContext, namespace, podName, localPort, remotePort, sessionStop, readyCh, &errOut)
 	if err != nil {
 		return false, err

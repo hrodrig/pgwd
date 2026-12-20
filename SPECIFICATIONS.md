@@ -38,7 +38,7 @@ Documented operator-facing gaps; planned hardening is in [ROADMAP.md](ROADMAP.md
 
 | Topic | Current behavior | Planned |
 |-------|------------------|---------|
-| HTTP `/metrics` and `/healthz` auth | **`/healthz` always open.** **`/metrics` auth opt-in** (`http.metrics_token`, `http.metrics_basic_*`); empty = anonymous scrape (default for in-cluster Prometheus/Alloy) | — |
+| HTTP `/metrics` and `/healthz` auth | **`/healthz` always open.** **`/metrics` auth opt-in** (`http.metrics_token`, `http.metrics_basic_*`). Anonymous scrape is allowed **only** on loopback (`127.0.0.1` / `::1` / `localhost`). Non-loopback anonymous bind **refuses to start** (#89). | Optional TLS for `/metrics` (later) |
 | Prometheus label escaping | Full label-value sanitization (0.9.x) | Shipped |
 | Notifier transport TLS | Operator-supplied URLs; `http://` allowed for Slack, Loki, Teams, generic webhook | Startup warning for non-loopback `http://` URLs (0.9.x) |
 | Postgres query timeout | Uses caller `context`; no dedicated query timeout | Nice-to-have (0.9.x) |
@@ -77,9 +77,9 @@ Documented operator-facing gaps; planned hardening is in [ROADMAP.md](ROADMAP.md
 |------|---------|
 | 0 | Success (no thresholds exceeded, or dry-run, or force-notification delivered, or export complete) |
 | 1 | Config validation error (missing required flags, invalid combo, no notifier + no dry-run) |
-| 2 | Postgres connection failure (or too many clients) after config is valid — **one-shot** (`interval == 0`) single-target only; **daemon** logs, notifies, persists `connect_failure` when a store is configured, and continues; multi-DB logs and skips the target |
+| 2 | Postgres connection failure (or too many clients) after config is valid — **one-shot** (`interval == 0`) single-target, or one-shot when **every** multi-DB target fails to connect; **daemon** logs, notifies, persists `connect_failure` when a store is configured, and continues; one-shot multi-DB with a partial outage logs and skips failed targets (exit 0) |
 | 3 | Postgres query error during stats collection — **one-shot** (`interval == 0`) single-target only; daemon logs and continues |
-| 4 | Notifier delivery failure when **`-strict`** is set (threshold events only) |
+| 4 | Notifier delivery failure when **`-strict`** is set (threshold events; **one-shot only** — daemon logs and continues) |
 
 ### Persistent flags
 
@@ -90,7 +90,7 @@ Documented operator-facing gaps; planned hardening is in [ROADMAP.md](ROADMAP.md
 | `-client <name>` | `PGWD_CLIENT` | **Required.** Monitor identity label. |
 | `-interval <sec>` | `PGWD_INTERVAL` | Daemon interval; 0 = run once. Default 0. |
 | `-dry-run` | `PGWD_DRY_RUN` | No outbound notifications; log events locally. |
-| `-strict` | `PGWD_STRICT` | Exit **4** when notifier delivery fails for a threshold event. |
+| `-strict` | `PGWD_STRICT` | One-shot: exit **4** when notifier delivery fails for a threshold event. Daemon: log and continue. |
 | `-enable-collector` | `PGWD_ENABLE_COLLECTOR` | Opt-in anonymous daemon telemetry (default off). |
 | `-enable-update-check` | `PGWD_ENABLE_UPDATE_CHECK` | Opt-out GitHub release check (default on). |
 | `-force-notification` | `PGWD_FORCE_NOTIFICATION` | Send a test event regardless of thresholds. |
@@ -145,8 +145,8 @@ When **`interval > 0`** (daemon mode), pgwd may run **once per process start**:
 ### Load order
 
 1. **Config file** (`/etc/pgwd/pgwd.conf` by default, or `-config` / `PGWD_CONFIG`). If the file exists and loads, YAML is the base config. **`PGWD_*` env vars are not applied** (`ApplyEnv` is skipped; debug log: `ignored (config file is source)`).
-2. **No config file** — `ApplyDefaults`, then **`ApplyEnv`** (`PGWD_*` overrides defaults).
-3. **CLI flags** — parsed last; highest precedence.
+2. **No config file** — `ApplyDefaults`, then **`ApplyEnv`** (`PGWD_*` overrides defaults). A set but unparseable `PGWD_*` int/bool/duration/JSON map fails startup (does not silently become zero/false). Booleans accept `1`/`0`, `true`/`false`, `yes`/`no`, `on`/`off`.
+3. **CLI flags** — parsed last; highest precedence. Threshold-related flags (`-db-threshold-levels`, `-db-threshold-idle`, `-db-threshold-stale`, `-db-stale-age`, `-db-default-threshold-percent`) that are **visited on the command line** also override the matching fields on every `databases:` entry (#87).
 
 **Precedence:** when a file is loaded, **CLI > file > defaults** (env ignored). When no file is loaded, **CLI > env > defaults**.
 
@@ -210,12 +210,12 @@ When `databases:` is non-empty in the config file, each entry is one Postgres ta
 | `notifications.generic.body_template` | string | — | Go template for custom JSON body; validated at load and on first send. |
 | `notifications.generic.hmac_secret` | string | — | HMAC-SHA256 signing key for request body. |
 | `notifications.generic.hmac_header` | string | `X-Pgwd-Signature` | Header for HMAC signature (`sha256=<hex>`). |
-| `notifications.retry.max_attempts` | int | 3 | HTTP retry attempts (5xx and network errors). |
+| `notifications.retry.max_attempts` | int | 3 | HTTP retry attempts (5xx, **429**, and network errors). |
 | `notifications.retry.initial_backoff` | duration | `1s` | Initial retry backoff. |
 | `notifications.retry.max_backoff` | duration | `10s` | Maximum retry backoff. |
 | `notifications.repeat_while_firing` | bool | false | When true, re-send connection-threshold alerts every interval while bad (v1.0). Default: transition/escalation/de-escalation only. |
 | `interval` | int | 0 | 0 = one-shot. |
-| `strict` | bool | false | Exit **4** when notifier delivery fails for a threshold event. |
+| `strict` | bool | false | One-shot: exit **4** when notifier delivery fails for a threshold event. Daemon: log and continue. |
 | `enable_collector` | bool | false | Opt-in anonymous daemon telemetry (see §3). |
 | `enable_update_check` | bool | true | Opt-out GitHub release check on daemon startup. |
 | `dry_run` | bool | false | |
@@ -389,7 +389,10 @@ Only the highest breached level fires per check cycle.
 All notifier senders (Slack, Loki, PagerDuty, Teams, generic webhook) use shared outbound HTTP with:
 
 - 30s client timeout
-- Retry on **5xx** and network errors only (4xx fails immediately)
+- Retry on **5xx**, **429**, and network errors (other 4xx fail immediately)
+- Response bodies are drained with a **64 KiB** cap before close
+- **Redirects are disabled** so Authorization / HMAC headers are never replayed to another host
+- Request construction and dial errors redact webhook paths/query to `scheme://host` (or `***`)
 - Defaults: `max_attempts=3`, `initial_backoff=1s`, `max_backoff=10s` (configurable via `notifications.retry` or CLI/env)
 - Non-2xx final response logs an error but does not fail the check
 - **TLS:** pgwd does not enforce HTTPS on operator-configured webhook URLs (Slack, Loki, Teams, generic). Use `https://` endpoints in production. PagerDuty is hardcoded to `https://events.pagerduty.com/v2/enqueue`. At startup, pgwd logs a **stderr warning** when Slack, Loki, Teams, or generic webhook URLs use `http://` to a **non-loopback** host (loopback `http://127.0.0.1` / `localhost` is not warned — e.g. kube-loki port-forward).
@@ -448,9 +451,11 @@ All notifier senders (Slack, Loki, PagerDuty, Teams, generic webhook) use shared
 
 | Driver | Implementation | Dependencies |
 |--------|---------------|--------------|
-| SQLite (empty driver) | `internal/store/sqlite.go` | Embedded (CGo-free) |
+| SQLite (empty driver) | `internal/store/store.go` | Embedded (CGo-free, `ncruces/go-sqlite3`) |
 | `postgres` | `internal/store/sqlstore.go` | `github.com/jackc/pgx/v5` (stdlib) |
 | `mysql` | `internal/store/sqlstore.go` | `github.com/go-sql-driver/mysql` |
+
+SQLite opens with **WAL** and **`busy_timeout=5000`** so concurrent `/metrics` (or CSV read-only) and Insert do not fail with `SQLITE_BUSY`. `LastStates` matches empty/NULL `cluster`/`database` via `COALESCE` and orders `ts DESC, id DESC` for stable hysteresis.
 
 ### Shared interface (`store.MetricsStorer`)
 
@@ -494,7 +499,7 @@ Used for Kubernetes liveness/readiness probes and Prometheus scraping.
 ### Operator security
 
 - **`/healthz`:** no authentication (Kubernetes probes must work without secrets).
-- **`/metrics`:** **opt-in** authentication. With `http.metrics_token` and `http.metrics_basic_*` **unset or empty**, `/metrics` is **anonymous** — the usual in-cluster Prometheus / Grafana Alloy scrape (no credentials). When token or basic auth is configured, only `/metrics` is protected; probes still use `/healthz`.
+- **`/metrics`:** **opt-in** authentication. With `http.metrics_token` and `http.metrics_basic_*` **unset or empty**, `/metrics` is **anonymous only when `http.listen` is loopback** (`127.0.0.1`, `::1`, `localhost`). Binding all interfaces (e.g. `:8080`) or a non-loopback address **without** token/basic auth is a **config error** (startup refuses to serve) (#89). When token or basic auth is configured, only `/metrics` is protected; probes still use `/healthz`. In-cluster scrapers should use ClusterIP + NetworkPolicy and typically set a metrics token, or bind loopback behind a sidecar.
 - `/metrics` exposes **topology labels** (`client`, `cluster`, `database`) and connection counts. Prefer ClusterIP + NetworkPolicy in Kubernetes; bind to loopback on VMs when the port is not cluster-internal only.
 - **Prometheus label values** are escaped for `\`, `"`, newlines, and other control characters (0.9.x).
 
@@ -537,14 +542,14 @@ Requires an active metrics store (sqlite.path or metrics_store.driver+dsn).
 ### Build
 
 - Go module: `github.com/hrodrig/pgwd`
-- Minimum Go: 1.27.4 (as of Unreleased / next patch)
+- Minimum Go: 1.27.5 (as of Unreleased / next patch)
 - `make build`: reads `VERSION`, injects `Version`/`Commit`/`BuildDate`/`Branch` via ldflags
 - `make install`: installs to `$GOBIN`
 - Cross-compile: `make build-linux`, `make build-darwin`, `make build-windows`, `make build-all` (output in `dist/`)
 
 ### Docker
 
-- Multi-stage build: `golang:1.27.4-alpine3.24` → `gcr.io/distroless/static-debian13:nonroot`
+- Multi-stage build: `golang:1.27.5-alpine3.24` → `gcr.io/distroless/static-debian13:nonroot`
 - **Static binary** (`CGO_ENABLED=0`); runtime image has **no shell, kubectl, or OS packages**
 - **HTTPS notifiers** (Slack, Loki, PagerDuty, etc.): CA bundle included in distroless/static
 - **Kubernetes in-container:** `-kube-postgres` / `-kube-loki` use **client-go** (port-forward, API calls). **No kubectl binary** — mount kubeconfig or use in-cluster ServiceAccount + RBAC. **`DISCOVER_MY_PASSWORD` / `pods/exec` removed in 0.9.x**; use Secret-backed DSN or `kube.password_from_secret`.
@@ -595,7 +600,7 @@ Requires an active metrics store (sqlite.path or metrics_store.driver+dsn).
 | NetBSD | `.tar.gz` + rc.d | |
 | DragonFly BSD | `.tar.gz` + rc.d | |
 | illumos/Solaris | `.tar.gz` + SMF manifest | |
-| Docker | `ghcr.io/hrodrig/pgwd` | Alpine, non-root, multi-arch (amd64 + arm64) |
+| Docker | `ghcr.io/hrodrig/pgwd` | distroless/static-debian13:nonroot, multi-arch (amd64 + arm64) |
 
 Helm chart and in-cluster deployment manifests maintained in **[pgwd-selfhosted](https://github.com/hrodrig/pgwd-selfhosted)**; see `contrib/HELM.md` and `contrib/k8s/README.md`.
 
@@ -607,7 +612,7 @@ internal/
   checker/              — Threshold logic, event collection, state derivation
   config/               — Config load (file, env, CLI)
   httpsrv/              — HTTP server (metrics, health)
-  kube/                 — Kubernetes port-forward (client-go); legacy password discovery via pods/exec (deprecated, 0.9.x)
+  kube/                 — Kubernetes port-forward (client-go); DISCOVER/pods/exec password discovery removed in 0.9.x
   metricsexport/        — CSV export
   metricsstore/         — Backend selection for metrics store
   notify/               — Slack, Loki, PagerDuty, Teams, generic webhook senders (Sender interface)

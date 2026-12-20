@@ -9,6 +9,33 @@ import (
 	"github.com/hrodrig/pgwd/internal/config"
 )
 
+func TestValidateThresholdLevels(t *testing.T) {
+	tests := []struct {
+		name     string
+		cfg      *config.Config
+		wantErr  bool
+		contains string
+	}{
+		{"empty ok", &config.Config{}, false, ""},
+		{"valid root", &config.Config{ThresholdLevels: "75,85,95"}, false, ""},
+		{"invalid root", &config.Config{ThresholdLevels: "banana"}, true, "invalid threshold.levels"},
+		{"too few", &config.Config{ThresholdLevels: "75,85"}, true, "invalid threshold.levels"},
+		{"valid databases entry", &config.Config{Databases: []config.DatabaseTarget{{ThresholdLevels: "70,80,90"}}}, false, ""},
+		{"invalid databases entry", &config.Config{Databases: []config.DatabaseTarget{{ThresholdLevels: "nope"}}}, true, "databases[0]"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := ValidateThresholdLevels(tt.cfg)
+			if (err != nil) != tt.wantErr {
+				t.Fatalf("ValidateThresholdLevels() error = %v, wantErr %v", err, tt.wantErr)
+			}
+			if err != nil && tt.contains != "" && !strings.Contains(err.Error(), tt.contains) {
+				t.Fatalf("error = %v, want substring %q", err, tt.contains)
+			}
+		})
+	}
+}
+
 func TestValidateDatabases(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -277,17 +304,32 @@ func TestValidate_Integration(t *testing.T) {
 		name    string
 		cfg     *config.Config
 		wantErr bool
+		wantSub string
 	}{
-		{"valid minimal", &config.Config{Client: "x", DBURL: "postgres://localhost/db", DryRun: true}, false},
-		{"valid with notifier", &config.Config{Client: "x", DBURL: "postgres://x", SlackWebhook: "https://x"}, false},
-		{"missing client", &config.Config{DBURL: "x", DryRun: true}, true},
-		{"missing dburl", &config.Config{Client: "x", DryRun: true}, true},
+		{"valid minimal", &config.Config{Client: "x", DBURL: "postgres://localhost/db", DryRun: true}, false, ""},
+		{"valid with notifier", &config.Config{Client: "x", DBURL: "postgres://x", SlackWebhook: "https://x"}, false, ""},
+		{"missing client", &config.Config{DBURL: "x", DryRun: true}, true, "client"},
+		{"missing dburl", &config.Config{Client: "x", DryRun: true}, true, "database"},
+		{"invalid threshold levels", &config.Config{Client: "x", DBURL: "postgres://x", DryRun: true, ThresholdLevels: "banana"}, true, "invalid threshold.levels"},
+		{"invalid databases threshold levels", &config.Config{
+			Client: "x", DryRun: true,
+			Databases: []config.DatabaseTarget{{URL: "postgres://x", ThresholdLevels: "nope"}},
+		}, true, "databases[0]"},
+		{"anonymous metrics non-loopback", &config.Config{
+			Client: "x", DBURL: "postgres://x", DryRun: true, HTTPListen: ":8080",
+		}, true, "anonymous /metrics"},
+		{"anonymous metrics loopback ok", &config.Config{
+			Client: "x", DBURL: "postgres://x", DryRun: true, HTTPListen: "127.0.0.1:8080",
+		}, false, ""},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			err := Validate(tt.cfg)
 			if (err != nil) != tt.wantErr {
 				t.Errorf("Validate() error = %v, wantErr %v", err, tt.wantErr)
+			}
+			if err != nil && tt.wantSub != "" && !strings.Contains(err.Error(), tt.wantSub) {
+				t.Errorf("Validate() error = %v, want substring %q", err, tt.wantSub)
 			}
 		})
 	}

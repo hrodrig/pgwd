@@ -60,15 +60,6 @@ func queryLokiRaw(ctx context.Context, queryBase string, logql string) (*lokiQue
 	return &out, nil
 }
 
-// queryLoki fetches log lines from Loki's query_range API.
-func queryLoki(ctx context.Context, queryBase string, logql string) ([]string, error) {
-	out, err := queryLokiRaw(ctx, queryBase, logql)
-	if err != nil {
-		return nil, err
-	}
-	return extractLinesFromResp(out), nil
-}
-
 func extractLinesFromResp(resp *lokiQueryResponse) []string {
 	var lines []string
 	for _, r := range resp.Data.Result {

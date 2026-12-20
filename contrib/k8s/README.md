@@ -111,19 +111,20 @@ spec:
 
 When `PGWD_HTTP_LISTEN` is set, default paths are `/api/pgwd/v1/healthz` and `/api/pgwd/v1/metrics`.
 
-## HTTP `/metrics` privacy (opt-in)
+## HTTP `/metrics` privacy
 
-**Default: no credentials.** Leave `http.metrics_token` and `http.metrics_basic_*` empty (or unset). Prometheus, Grafana Alloy, and kube probes behave as before — anonymous `GET /metrics`, open `GET /healthz`.
+**`/healthz` stays open** (no credentials). **`/metrics`:** anonymous scrape is allowed **only on loopback**. A non-loopback `http.listen` (e.g. `:8080` / `PGWD_HTTP_LISTEN=:8080`) **without** token/basic **fails startup** (#89). See [docs/UPGRADE-1.2-to-1.3.md](../../docs/UPGRADE-1.2-to-1.3.md).
 
 | Setting | Effect |
 |---------|--------|
-| *(empty)* | In-cluster scrape without auth — typical `ServiceMonitor` / `PodMonitor` setup |
-| `http.metrics_token` | `/metrics` requires `Authorization: Bearer <token>` (not `?token=`); `/healthz` unchanged |
-| `http.metrics_basic_user` + `password` | `/metrics` requires HTTP Basic auth; `/healthz` unchanged |
+| loopback listen, empty auth | Anonymous `GET /metrics` |
+| non-loopback, empty auth | **Config error** — process will not start |
+| `http.metrics_token` | `/metrics` requires `Authorization: Bearer <token>` (not `?token=`) |
+| `http.metrics_basic_user` + `password` | `/metrics` requires HTTP Basic auth |
 
-**When to enable:** pgwd listens on a host network, VM, or `port-forward` where firewall / NetworkPolicy alone is not enough. **In-cluster:** prefer ClusterIP + NetworkPolicy; auth is optional extra.
+**In-cluster:** set `http.metrics_token` (or basic) when binding `:8080`, and configure the scraper. Prefer ClusterIP + NetworkPolicy as well.
 
-**Prometheus scrape with token** (only if you set `metrics_token`):
+**Prometheus scrape with token:**
 
 ```yaml
 # prometheus.yml excerpt

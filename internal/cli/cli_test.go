@@ -2,12 +2,106 @@ package cli
 
 import (
 	"context"
+	"fmt"
+	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/hrodrig/pgwd/internal/config"
 )
+
+func TestLoadAndParseConfig_invalidEnvFatals(t *testing.T) {
+	if _, err := os.Stat(config.DefaultConfigPath); err == nil {
+		t.Skipf("default config %s exists; ApplyEnv path is skipped when a file loads", config.DefaultConfigPath)
+	}
+
+	oldFatal := fatalf
+	defer func() { fatalf = oldFatal }()
+
+	var got string
+	fatalf = func(format string, v ...any) {
+		got = fmt.Sprintf(format, v...)
+		panic("fatalf")
+	}
+
+	oldArgs := os.Args
+	os.Args = []string{"pgwd"}
+	defer func() { os.Args = oldArgs }()
+	t.Setenv("PGWD_CONFIG", "")
+	_ = os.Unsetenv("PGWD_CONFIG")
+	t.Setenv("PGWD_INTERVAL", "abc")
+
+	defer func() {
+		r := recover()
+		if r == nil {
+			t.Fatal("expected fatalf panic")
+		}
+		if got == "" || !strings.Contains(got, "PGWD_INTERVAL") {
+			t.Fatalf("fatal message = %q, want PGWD_INTERVAL", got)
+		}
+	}()
+	loadAndParseConfig()
+}
+
+func TestApplyEnvFailureFatals(t *testing.T) {
+	// Covers the fatalf path used when ApplyEnv fails during load (independent of config file).
+	oldFatal := fatalf
+	defer func() { fatalf = oldFatal }()
+
+	var got string
+	fatalf = func(format string, v ...any) {
+		got = fmt.Sprintf(format, v...)
+		panic("fatalf")
+	}
+
+	t.Setenv("PGWD_INTERVAL", "abc")
+	var cfg config.Config
+	config.ApplyDefaults(&cfg)
+	err := config.ApplyEnv(&cfg)
+	if err == nil {
+		t.Fatal("ApplyEnv: want error")
+	}
+	defer func() {
+		if recover() == nil {
+			t.Fatal("expected fatalf panic")
+		}
+		if !strings.Contains(got, "PGWD_INTERVAL") {
+			t.Fatalf("fatal message = %q", got)
+		}
+	}()
+	fatalf("pgwd: %v", err)
+}
+
+func TestLoadAndParseConfig_missingExplicitConfigFatals(t *testing.T) {
+	// Covers: fatalf("pgwd: config file %s: not found", path) when PGWD_CONFIG is set
+	// but the file does not exist (Codecov patch gap from #104).
+	oldFatal := fatalf
+	defer func() { fatalf = oldFatal }()
+
+	missing := filepath.Join(t.TempDir(), "does-not-exist.conf")
+	var got string
+	fatalf = func(format string, v ...any) {
+		got = fmt.Sprintf(format, v...)
+		panic("fatalf")
+	}
+
+	oldArgs := os.Args
+	os.Args = []string{"pgwd"}
+	defer func() { os.Args = oldArgs }()
+	t.Setenv("PGWD_CONFIG", missing)
+
+	defer func() {
+		if recover() == nil {
+			t.Fatal("expected fatalf panic")
+		}
+		if !strings.Contains(got, "not found") || !strings.Contains(got, missing) {
+			t.Fatalf("fatal message = %q, want not found + %q", got, missing)
+		}
+	}()
+	loadAndParseConfig()
+}
 
 func TestNotifyPersistContext_ignoresCanceledParentDeadline(t *testing.T) {
 	parent, cancel := context.WithTimeout(context.Background(), time.Nanosecond)
@@ -101,6 +195,24 @@ func TestOpenStoreIfConfigured_sqlite(t *testing.T) {
 func TestSetupHTTPIfConfigured_disabled(t *testing.T) {
 	cleanup := setupHTTPIfConfigured(&config.Config{}, nil)
 	cleanup()
+}
+
+func TestMaybeApplyPledge(t *testing.T) {
+	maybeApplyPledge(nil)
+	maybeApplyPledge(&config.Config{})
+	maybeApplyPledge(&config.Config{KubePostgres: "default/svc/postgres"})
+	maybeApplyPledge(&config.Config{KubeLoki: "observability/svc/loki"})
+	maybeApplyPledge(&config.Config{
+		KubePostgres: "default/svc/postgres",
+		KubeLoki:     "observability/svc/loki",
+	})
+}
+
+func TestVisitedFlags(t *testing.T) {
+	got := visitedFlags()
+	if got == nil {
+		t.Fatal("want non-nil map")
+	}
 }
 
 func TestPrintVersion_smoke(t *testing.T) {

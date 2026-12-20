@@ -1,6 +1,7 @@
 package httpsrv
 
 import (
+	"fmt"
 	"net"
 	"strings"
 
@@ -29,8 +30,8 @@ func IsLoopbackListen(addr string) bool {
 	return ip != nil && ip.IsLoopback()
 }
 
-// WarnInsecureMetricsBind is true when /metrics is anonymous on a non-loopback listen address.
-func WarnInsecureMetricsBind(cfg *config.Config) bool {
+// InsecureAnonymousMetricsBind is true when /metrics would be anonymous on a non-loopback listen address.
+func InsecureAnonymousMetricsBind(cfg *config.Config) bool {
 	if cfg == nil || cfg.HTTPListen == "" {
 		return false
 	}
@@ -38,4 +39,17 @@ func WarnInsecureMetricsBind(cfg *config.Config) bool {
 		return false
 	}
 	return !IsLoopbackListen(cfg.HTTPListen)
+}
+
+// WarnInsecureMetricsBind is an alias kept for older call sites/tests; prefer InsecureAnonymousMetricsBind.
+func WarnInsecureMetricsBind(cfg *config.Config) bool {
+	return InsecureAnonymousMetricsBind(cfg)
+}
+
+// ValidateMetricsBind refuses anonymous /metrics on non-loopback binds (#89).
+func ValidateMetricsBind(cfg *config.Config) error {
+	if !InsecureAnonymousMetricsBind(cfg) {
+		return nil
+	}
+	return fmt.Errorf("http.listen %q exposes anonymous /metrics on a non-loopback address; set http.metrics_token or http.metrics_basic_* or bind 127.0.0.1", cfg.HTTPListen)
 }

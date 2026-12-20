@@ -1,8 +1,8 @@
 # pgwd roadmap
 
-**Current release:** [v1.2.4](VERSION) · **Branch:** `develop` · **Next:** **1.3.x** leftover oracles, remaining issues **#78–#91**, and anti-yank gates in [plan-1.3.x.md](docs/plan-1.3.x.md)
+**Current release:** [v1.3.0](VERSION) · **Branch:** `develop` · **Next:** **v1.3.1** leftover oracles and anti-yank gates in [plan-1.3.x.md](docs/plan-1.3.x.md).
 
-**Status (2026-12-07):** **v1.2.4** cut on `develop` (supply-chain install/CI pins after **v1.2.3**). Stable API remains **v1.0.0** (+ additive 1.1+/1.2 keys). Distro packaging continues in **1.x** (not a hard tag gate). Next band is **1.3.x**.
+**Status (2026-12-20):** **v1.2.4** is the published tag until `v1.3.0` is tagged on `main`. This cut syncs VERSION and packaging pins for the **1.3.0** honest minimum (audit fixes #78–#91, Go **1.27.5**, supply-chain bumps, upgrade docs). Stable API remains **v1.0.0** (+ additive 1.1+/1.2 keys). Distro packaging continues in **1.x** (not a hard tag gate).
 
 This file is the **single roadmap index**. Shipped behavior: [SPECIFICATIONS.md](SPECIFICATIONS.md). Shipped releases: [CHANGELOG.md](CHANGELOG.md). Implementation detail per band: [docs/plan-0.7.x.md](docs/plan-0.7.x.md) → … → [docs/plan-1.1.x.md](docs/plan-1.1.x.md) → [docs/plan-1.1.1.md](docs/plan-1.1.1.md) → [docs/plan-1.2.x.md](docs/plan-1.2.x.md) → [docs/plan-1.3.x.md](docs/plan-1.3.x.md).
 
@@ -29,6 +29,7 @@ flowchart LR
   I --> J["1.2.1 ✅"]
   J --> K["1.2.2 ✅"]
   K --> L["1.2.4 ✅"]
+  L --> M["1.3.0"]
 ```
 
 | Band | Status | Target | Theme | Plan |
@@ -46,7 +47,8 @@ flowchart LR
 | **1.2.2** | ✅ Shipped | Nov 2026 | Dependency refresh (pgx, mysql, sqlite3, k8s 0.37.2, Actions) | [CHANGELOG](CHANGELOG.md#122---2026-11-25) |
 | **1.2.3** | ✅ Shipped | Dec 2026 | Short audit patch: hysteresis, secret-safe `-h`, kube.loki, config path, package prerm, KnownFields | [CHANGELOG](CHANGELOG.md#123---2026-12-07) · [plan-1.2.x.md](docs/plan-1.2.x.md) |
 | **1.2.4** | ✅ Shipped | Dec 2026 | Supply-chain: fail-closed `install.sh` checksums+Cosign; Actions SHA pins; GoReleaser **v2.20.3**; kind/kubectl checksums | [CHANGELOG](CHANGELOG.md#124---2026-12-07) · #99 |
-| **1.3.x** | 📋 Planned | TBD | leftover oracles; env honesty; webhook redirects; OpenBSD pledge; kube race; sqlite WAL; `-strict`/multi-DB exits; `/metrics` fail-closed; notifier hygiene; anti-yank release gates | [plan-1.3.x.md](docs/plan-1.3.x.md) |
+| **1.3.0** | 📋 Cut on `develop` | Dec 2026 | Honest minimum: env honesty; webhook redirects; OpenBSD pledge; kube race; sqlite WAL; `-strict`/multi-DB exits; `/metrics` fail-closed; notifier hygiene; upgrade note | [plan-1.3.x.md](docs/plan-1.3.x.md) · [CHANGELOG](CHANGELOG.md#130---2026-12-20) |
+| **1.3.1** | 📋 Planned | TBD | Leftover oracles + anti-yank gates | [plan-1.3.x.md](docs/plan-1.3.x.md) |
 
 **Suggested calendar** (from band plans — **slip OK**; 0.7.x started 2026-07-02):
 
@@ -65,7 +67,7 @@ flowchart LR
 | Nov 25 | v1.2.2 ✅ (dependency refresh) |
 | Dec 7 | v1.2.3 ✅ (short audit patch) |
 | Dec 7 | v1.2.4 ✅ (supply-chain install/CI) |
-| TBD | v1.3.0 (leftover oracles + remaining audit items + anti-yank gates) |
+| Dec 20 | v1.3.0 cut (honest minimum: audit fixes + upgrade docs). Anti-yank gates → **1.3.1** |
 
 Each band: design → implement → test → `make release-check` → docs → tag from `main`.
 
@@ -178,9 +180,9 @@ Dependabot (`gomod` + Actions), `KnownFields`, HTTP `ReadHeaderTimeout`, packagi
 
 → [plan-1.2.x.md](docs/plan-1.2.x.md)
 
-### 1.3.x — remaining audit hardening and anti-yank gates 📋
+### 1.3.x — audit hardening; anti-yank gates follow 📋
 
-Carry-forward oracles for 1.2.3 (#63–#77), remaining issues #78–#91, and release gates: `-race` in `release-check`, secret oracles, YAML `kube.loki` e2e, verified `install.sh`, pinned Actions/GoReleaser, tag == `VERSION`, SECURITY.md yank procedure.
+**1.3.0** ships the operator contract already on `develop` (#78–#91), toolchain/security bumps, the upgrade note, and current `make release-check`. **1.3.1** keeps leftover Track A oracles and anti-yank gates: `-race` in `release-check`, secret oracles, fuzz seeds, tag == `VERSION`, SECURITY.md yank procedure.
 
 → [plan-1.3.x.md](docs/plan-1.3.x.md)
 

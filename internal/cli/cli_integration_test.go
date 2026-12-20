@@ -158,6 +158,104 @@ func TestExitConnectFailureIf_oneShot(t *testing.T) {
 	}
 }
 
+func TestExitIfOneShotAllConnectFailed_multi(t *testing.T) {
+	var gotExit int
+	prev := exitFunc
+	exitFunc = func(code int) { gotExit = code }
+	t.Cleanup(func() { exitFunc = prev })
+
+	targets := []config.DatabaseTarget{{Client: "a"}, {Client: "b"}}
+	exitIfOneShotAllConnectFailed(&config.Config{Interval: 0}, targets, 2)
+	if gotExit != ExitConnectFailure {
+		t.Fatalf("exit = %d, want %d", gotExit, ExitConnectFailure)
+	}
+}
+
+func TestExitIfOneShotAllConnectFailed_singleNoDoubleExit(t *testing.T) {
+	var gotExit int
+	prev := exitFunc
+	exitFunc = func(code int) { gotExit = code }
+	t.Cleanup(func() { exitFunc = prev })
+
+	exitIfOneShotAllConnectFailed(&config.Config{Interval: 0}, []config.DatabaseTarget{{Client: "a"}}, 1)
+	if gotExit != 0 {
+		t.Fatalf("single-target path must not double-exit here, got %d", gotExit)
+	}
+}
+
+func TestRunAllTargetsOnce_allFailExits(t *testing.T) {
+	var gotExit int
+	prev := exitFunc
+	exitFunc = func(code int) { gotExit = code }
+	t.Cleanup(func() { exitFunc = prev })
+
+	bad := "postgres://127.0.0.1:1/nope?sslmode=disable"
+	targets := []config.DatabaseTarget{
+		{Client: "a", URL: bad},
+		{Client: "b", URL: bad},
+	}
+	cfg := &config.Config{DryRun: true, Interval: 0}
+	prevStates := make([]string, len(targets))
+	fails := runAllTargetsOnce(context.Background(), cfg, nil, nil, targets, prevStates)
+	if fails != 2 {
+		t.Fatalf("connectFails=%d", fails)
+	}
+	exitIfOneShotAllConnectFailed(cfg, targets, fails)
+	if gotExit != ExitConnectFailure {
+		t.Fatalf("exit = %d, want %d", gotExit, ExitConnectFailure)
+	}
+}
+
+func TestExitIfOneShotAllConnectFailed_partialNoExit(t *testing.T) {
+	var gotExit int
+	prev := exitFunc
+	exitFunc = func(code int) { gotExit = code }
+	t.Cleanup(func() { exitFunc = prev })
+
+	targets := []config.DatabaseTarget{{Client: "a"}, {Client: "b"}}
+	exitIfOneShotAllConnectFailed(&config.Config{Interval: 0}, targets, 1)
+	if gotExit != 0 {
+		t.Fatalf("partial outage must not exit, got %d", gotExit)
+	}
+}
+
+func TestExitIfOneShotAllConnectFailed_daemonNoExit(t *testing.T) {
+	var gotExit int
+	prev := exitFunc
+	exitFunc = func(code int) { gotExit = code }
+	t.Cleanup(func() { exitFunc = prev })
+
+	targets := []config.DatabaseTarget{{Client: "a"}, {Client: "b"}}
+	exitIfOneShotAllConnectFailed(&config.Config{Interval: 30}, targets, 2)
+	if gotExit != 0 {
+		t.Fatalf("daemon must not exit, got %d", gotExit)
+	}
+}
+
+func TestExitStrictIf_oneShot(t *testing.T) {
+	var gotExit int
+	prev := exitFunc
+	exitFunc = func(code int) { gotExit = code }
+	t.Cleanup(func() { exitFunc = prev })
+
+	exitStrictIf(&config.Config{Strict: true, Interval: 0}, true)
+	if gotExit != ExitStrictNotify {
+		t.Fatalf("exit = %d, want %d", gotExit, ExitStrictNotify)
+	}
+}
+
+func TestExitStrictIf_daemonContinues(t *testing.T) {
+	var gotExit int
+	prev := exitFunc
+	exitFunc = func(code int) { gotExit = code }
+	t.Cleanup(func() { exitFunc = prev })
+
+	exitStrictIf(&config.Config{Strict: true, Interval: 30}, true)
+	if gotExit != 0 {
+		t.Fatalf("daemon -strict must not exit on notify failure, got %d", gotExit)
+	}
+}
+
 func TestExitConnectFailureIf_daemonSkips(t *testing.T) {
 	var gotExit int
 	prev := exitFunc

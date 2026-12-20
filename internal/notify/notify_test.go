@@ -2,6 +2,8 @@ package notify
 
 import (
 	"context"
+	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -31,6 +33,30 @@ func TestSlackSend_Success(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatalf("Send returned error: %v", err)
+	}
+}
+
+func TestSlackSend_MessageWithQuotesStaysValidJSON(t *testing.T) {
+	var raw []byte
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw, _ = io.ReadAll(r.Body)
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer srv.Close()
+
+	s := &Slack{WebhookURL: srv.URL, Client: srv.Client()}
+	err := s.Send(context.Background(), Event{
+		Stats:     postgres.ConnectionStats{Total: 1},
+		Threshold: "test",
+		Message:   `say "hi" and \bye`,
+		Client:    `cli"ent`,
+		Cluster:   `clu\ster`,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !json.Valid(raw) {
+		t.Fatalf("invalid JSON payload: %s", raw)
 	}
 }
 

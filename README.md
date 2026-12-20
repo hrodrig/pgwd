@@ -10,13 +10,13 @@
   <em>Watch your PostgreSQL connections</em>
 </p>
 
-[![Version](https://img.shields.io/badge/version-1.2.4-blue)](https://github.com/hrodrig/pgwd/releases)
+[![Version](https://img.shields.io/badge/version-1.3.0-blue)](https://github.com/hrodrig/pgwd/releases)
 [![Release](https://img.shields.io/github/v/release/hrodrig/pgwd)](https://github.com/hrodrig/pgwd/releases)
 [![CI](https://github.com/hrodrig/pgwd/actions/workflows/ci.yml/badge.svg)](https://github.com/hrodrig/pgwd/actions)
 [![codecov](https://codecov.io/gh/hrodrig/pgwd/graph/badge.svg)](https://codecov.io/gh/hrodrig/pgwd)
 [![gghstats clones](https://gghstats.hermesrodriguez.com/api/v1/badge/hrodrig/pgwd?metric=clones)](https://gghstats.hermesrodriguez.com/hrodrig/pgwd)
 [![Mentioned in Awesome Go](https://awesome.re/mentioned-badge.svg)](https://github.com/avelino/awesome-go)
-[![Go 1.27.4](https://img.shields.io/badge/go-1.27.4-00ADD8?logo=go)](https://go.dev/)
+[![Go 1.27.5](https://img.shields.io/badge/go-1.27.5-00ADD8?logo=go)](https://go.dev/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![pkg.go.dev](https://pkg.go.dev/badge/github.com/hrodrig/pgwd)](https://pkg.go.dev/github.com/hrodrig/pgwd)
 [![deps.dev](https://img.shields.io/badge/deps.dev-go%20module-blue)](https://deps.dev/go/github.com%2Fhrodrig%2Fpgwd)
@@ -118,6 +118,8 @@ pgwd -db-url "postgres://..." -notifications-slack-webhook "https://..." -db-thr
 
 **1.0.0** removes legacy `db:`, total/active thresholds, and `notify-on-connect-failure`. Migration checklist: **[docs/UPGRADE-0.9-to-1.0.md](docs/UPGRADE-0.9-to-1.0.md)**.
 
+**1.3.0** (from **1.2.x**): anonymous `/metrics` off loopback is a startup error; set-but-unparseable `PGWD_*` values fail startup. Operator checklist: **[docs/UPGRADE-1.2-to-1.3.md](docs/UPGRADE-1.2-to-1.3.md)**.
+
 ### Breaking changes (upgrade from 0.5.x)
 
 If you use CLI flags or env vars for notifications or DB thresholds, update your scripts:
@@ -176,7 +178,7 @@ pgwd -config /etc/pgwd/pgwd.conf
 PGWD_CONFIG=/path/to/pgwd.conf pgwd
 ```
 
-**Precedence:** **CLI > config file > defaults** when a config file is loaded (`PGWD_*` env vars are **not** applied in that case). When **no** config file is loaded: **CLI > env > defaults**. Use env for secrets and one-off overrides when running without a file; use a config file for stable base settings.
+**Precedence:** **CLI > config file > defaults** when a config file is loaded (`PGWD_*` env vars are **not** applied in that case). When **no** config file is loaded: **CLI > env > defaults**. Use env for secrets and one-off overrides when running without a file; use a config file for stable base settings. A set but unparseable `PGWD_*` int/bool/duration/JSON map **fails startup** (it does not silently become zero/false). Booleans accept `on`/`off`. See [SPECIFICATIONS.md](SPECIFICATIONS.md) and [docs/UPGRADE-1.2-to-1.3.md](docs/UPGRADE-1.2-to-1.3.md).
 
 **`-db-url` override (one-shot):** When the config file has `databases:` (multi-DB), passing `-db-url` and `-interval 0` runs against that single URL only, ignoring the databases from config for that run. Useful for quick ad-hoc checks without editing the config.
 
@@ -209,7 +211,7 @@ The ingest host is [collect.gghstats.com](https://collect.gghstats.com) (shared 
 
 ```json
 {
-  "version": "1.2.4",
+  "version": "1.3.0",
   "commit": "abc1234",
   "build_date": "2026-07-18T12:00:00Z",
   "hash": "a1b2c3d4e5f67890",
@@ -360,7 +362,7 @@ pgwd -db-url "postgres://..." -notifications-loki-url "http://localhost:3100/lok
 
 | Scenario | Suggestion |
 |----------|------------|
-| **Many Postgres instances** | Use `databases:` in one config (daemon mode) for multiple **direct** URLs. You cannot combine `databases:` with `-kube-postgres`. Use a **distinct `client` per entry** when the same DB name appears on different hosts (see [Multi-database limitations](#multi-database-limitations)). For diverse setups (different clusters, kube contexts), one config per instance with cron may be simpler. |
+| **Many Postgres instances** | Use `databases:` in one config (daemon mode) for multiple **direct** URLs. A **single** `databases:` entry with `-kube-postgres` is supported; **multiple** entries plus `kube.postgres` are not. Use a **distinct `client` per entry** when the same DB name appears on different hosts (see [Multi-database limitations](#multi-database-limitations)). For diverse setups (different clusters, kube contexts), one config per instance with cron may be simpler. |
 | **Cron check every 5 min** | One-shot (`interval` 0 or unset), one or more thresholds, Slack or Loki. Run from cron every 5 minutes. No resolution alerts, /metrics, or hysteresis. |
 | **Long-running watcher** | Daemon with `-interval 60` (or 120). Run under systemd/supervisor; stop with SIGTERM. **Recommended** for resolution notifications, Prometheus /metrics, and hysteresis. |
 | **Detect connection leaks** | Use `stale-age` + `threshold-stale` (e.g. 600 and 1). Alert when any connection stays open longer than 10 min. |
@@ -530,7 +532,7 @@ When you run pgwd as a Deployment (Docker image in K8s), use **direct service UR
 - **Postgres:** `databases[].url` with in-cluster DNS, e.g. `postgres://user:pass@postgres.default.svc.cluster.local:5432/mydb` (shorter: `postgres-service.namespace:5432`).
 - **Loki:** `notifications.loki.url` with in-cluster DNS, e.g. `http://loki.monitoring.svc.cluster.local:3100/loki/api/v1/push`.
 - **Passwords:** From a Secret via env (`PGWD_*` or `-config`). **Do not use `DISCOVER_MY_PASSWORD`** (deprecated; removed in 0.9.x).
-- **HTTP:** Set `http.listen: ":8080"` for `/healthz` and `/metrics` (liveness, Prometheus). Optional `http.metrics_token` uses **Bearer** only (not `?token=`). Prefer `127.0.0.1` or auth when the bind is reachable beyond a trusted network. On Linux, the listener disables Multipath TCP (Go 1.24+ default); still patch the host kernel for CVE-2026-98432.
+- **HTTP:** Set `http.listen` for `/healthz` and `/metrics` (liveness, Prometheus). Anonymous `/metrics` is allowed **only on loopback** (`127.0.0.1:8080`); non-loopback binds (e.g. `:8080`) require `http.metrics_token` or basic auth or startup fails. Optional `http.metrics_token` uses **Bearer** only (not `?token=`). On Linux, the listener disables Multipath TCP (Go 1.24+ default); still patch the host kernel for CVE-2026-98432.
 - **CSV export (metrics store):** Check history is persisted under **`sqlite.path`** (SQLite) or **`metrics_store.driver`** + **`metrics_store.dsn`** (PostgreSQL / MySQL). **[TimescaleDB](https://www.timescale.com/)** works as **`driver: postgres`** pointing at your Timescale endpoint (plain `metrics` table; no pgwd-specific hypertable integration). To dump stored rows: **`pgwd -config /etc/pgwd/pgwd.conf -export-metrics-format csv -export-metrics-destination /path/out.csv`**. SQLite export opens the file **read-only** (safe while the daemon runs). Overwrites the CSV each run; use **cron** for periodic snapshots. See **`internal/metricsstore`** and **`contrib/pgwd.conf.example`**.
 
 Simplest: use env vars from Secrets (no config file). Example Deployment env:
@@ -654,7 +656,7 @@ All parameters can be set via **config file**, **CLI**, or **environment variabl
 | `-notifications-retry-initial-backoff` | `PGWD_NOTIFICATIONS_RETRY_INITIAL_BACKOFF` | Initial retry backoff, e.g. `1s` |
 | `-notifications-retry-max-backoff` | `PGWD_NOTIFICATIONS_RETRY_MAX_BACKOFF` | Max retry backoff, e.g. `10s` |
 | `-interval` | `PGWD_INTERVAL` | Run every N seconds; 0 = run once |
-| `-strict` | `PGWD_STRICT` | Exit **4** when notifier delivery fails for a threshold event |
+| `-strict` | `PGWD_STRICT` | One-shot: exit **4** when notifier delivery fails; daemon logs and continues |
 | `-enable-collector` | `PGWD_ENABLE_COLLECTOR` | Opt-in anonymous usage telemetry on daemon startup (default false) |
 | `-enable-update-check` | `PGWD_ENABLE_UPDATE_CHECK` | Check GitHub for newer releases on daemon startup (default true) |
 | `-dry-run` | `PGWD_DRY_RUN` | Only print stats, do not send notifications |
@@ -692,17 +694,17 @@ curl -sSL https://raw.githubusercontent.com/hrodrig/pgwd/main/scripts/install.sh
 | Platform | Command |
 |----------|---------|
 | **Homebrew (macOS)** | `brew install hrodrig/pgwd/pgwd` |
-| **Debian/Ubuntu** | `wget -q -O /tmp/pgwd.deb https://github.com/hrodrig/pgwd/releases/download/v1.2.4/pgwd_v1.2.4_linux_amd64.deb && sudo dpkg -i /tmp/pgwd.deb` |
-| **Fedora / RHEL / AlmaLinux / Rocky / Oracle Linux** | Same `.rpm`: `sudo dnf install https://github.com/hrodrig/pgwd/releases/download/v1.2.4/pgwd_v1.2.4_linux_amd64.rpm` |
+| **Debian/Ubuntu** | `wget -q -O /tmp/pgwd.deb https://github.com/hrodrig/pgwd/releases/download/v1.3.0/pgwd_v1.3.0_linux_amd64.deb && sudo dpkg -i /tmp/pgwd.deb` |
+| **Fedora / RHEL / AlmaLinux / Rocky / Oracle Linux** | Same `.rpm`: `sudo dnf install https://github.com/hrodrig/pgwd/releases/download/v1.3.0/pgwd_v1.3.0_linux_amd64.rpm` |
 | **OpenSUSE** | Same `.rpm` via zypper: see [OpenSUSE](#opensuse) |
-| **Alpine** | `wget -qO- https://github.com/hrodrig/pgwd/releases/download/v1.2.4/pgwd_v1.2.4_linux_amd64.tar.gz \| tar -xzf - -C /usr/local/bin` — see [Alpine (OpenRC)](#alpine-linux-openrc) |
+| **Alpine** | `wget -qO- https://github.com/hrodrig/pgwd/releases/download/v1.3.0/pgwd_v1.3.0_linux_amd64.tar.gz \| tar -xzf - -C /usr/local/bin` — see [Alpine (OpenRC)](#alpine-linux-openrc) |
 | **OpenBSD** | tarball with rc.d: see [OpenBSD](#openbsd) |
 | **FreeBSD** | port or tarball: see [FreeBSD](#freebsd) |
 | **NetBSD** | tarball with rc.d: see [NetBSD](#netbsd) |
 | **DragonFly BSD** | tarball with rc.d: see [DragonFly BSD](#dragonfly-bsd) |
 | **illumos / Solaris** | tarball with SMF: see [Solaris](#solaris) |
 
-Replace `v1.2.4` and `amd64` with your desired version and arch (e.g. `arm64`). See [Releases](https://github.com/hrodrig/pgwd/releases) for all assets. If a tag is not published yet, build packages locally with `make snapshot` and install the `.rpm` / `.deb` from `dist/`. **AlmaLinux 8/9:** see [AlmaLinux](#almalinux).
+Replace `v1.3.0` and `amd64` with your desired version and arch (e.g. `arm64`). See [Releases](https://github.com/hrodrig/pgwd/releases) for all assets. If a tag is not published yet, build packages locally with `make snapshot` and install the `.rpm` / `.deb` from `dist/`. **AlmaLinux 8/9:** see [AlmaLinux](#almalinux).
 
 **Pre-built binaries:** [Releases](https://github.com/hrodrig/pgwd/releases) provide binaries (tar.gz, zip), `.deb`, and `.rpm` packages for Linux, macOS, and Windows (amd64 and arm64). The `.deb` and `.rpm` packages include the man page (`man pgwd`) and install `/etc/pgwd/pgwd.conf` (edit before use). The `.rpm` is the same artifact for Fedora, RHEL, AlmaLinux, Rocky Linux, and Oracle Linux (`dnf`); **AlmaLinux** + **systemd** were validated (install, `pgwd -dry-run -interval 0`, `systemctl enable --now pgwd.service`).
 
@@ -719,11 +721,11 @@ make install
 
 **FreeBSD:** `/usr/bin/make` is **BSD Make**; the repo ships a small **`Makefile`** stub that forwards to **`gmake`** (uses **`all`** + **`.DEFAULT`** with **`gmake $@`**, not **`$(.MAKE.CMDGOALS)`**, which can be empty under BSD Make). Install **`devel/gmake`** (`pkg install gmake`) and a **Go** toolchain on **`PATH`** (`pkg install go` — binary is usually **`/usr/local/bin/go`**). Then **`make build`** or **`gmake build`**. Linux, macOS, and CI use **GNU Make**, which reads **`GNUmakefile`** first.
 
-**Release (GitHub):** See [Release steps](#release-steps) below for the full workflow. Quick: from `main`, `git tag v1.2.4`, `make release`. Requires [goreleaser](https://goreleaser.com) (`brew install goreleaser`). For a local snapshot build without publishing: `make snapshot` (outputs to `dist/`).
+**Release (GitHub):** See [Release steps](#release-steps) below for the full workflow. Quick: from `main`, `git tag v1.3.0`, `make release`. Requires [goreleaser](https://goreleaser.com) (`brew install goreleaser`). For a local snapshot build without publishing: `make snapshot` (outputs to `dist/`).
 
 ### Release steps
 
-Example: releasing **v1.2.4**. Copy, adjust the version and token, then run.
+Example: releasing **v1.3.0**. Copy, adjust the version and token, then run.
 
 **1. Prerequisites** (install once):
 
@@ -747,13 +749,13 @@ make release-check
 **3. Update version** — edit `VERSION` and `CHANGELOG.md`:
 
 ```bash
-echo "1.2.4" > VERSION
-# Edit CHANGELOG.md: move [Unreleased] items into [1.2.4], update compare links
+echo "1.3.0" > VERSION
+# Edit CHANGELOG.md: move [Unreleased] items into [1.3.0], update compare links
 # Regenerate docs/demo.gif so embedded version matches (from repo root):
 make install && PATH="$(go env GOPATH)/bin:$PATH" bash -c "vhs docs/demo.tape"
 # Update contrib/man/man1/pgwd.1 — .TH date and version (see man-page-sync rule)
 git add VERSION CHANGELOG.md README.md docs/demo.gif contrib/man/man1/pgwd.1  # README badge if needed
-git commit -m "Release 1.2.4"
+git commit -m "Release 1.3.0"
 git push origin develop
 ```
 
@@ -765,8 +767,8 @@ git pull origin main
 git merge develop
 git push origin main
 
-git tag -a v1.2.4 -m "Release 1.2.4"
-git push origin v1.2.4
+git tag -a v1.3.0 -m "Release 1.3.0"
+git push origin v1.3.0
 ```
 
 **5. Publish release** — tokens required:
@@ -799,7 +801,7 @@ From **v0.8.0**, GitHub Releases include **SPDX** and **CycloneDX** SBOMs and **
 **Verify the container image** (replace the tag):
 
 ```bash
-cosign verify ghcr.io/hrodrig/pgwd:v1.2.4 \
+cosign verify ghcr.io/hrodrig/pgwd:v1.3.0 \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
   --certificate-identity-regexp '^https://github\.com/hrodrig/pgwd/\.github/workflows/release\.yml@refs/tags/v'
 ```
@@ -812,7 +814,7 @@ cosign verify-blob \
   checksums.txt
 ```
 
-**Inspect SBOMs:** download `pgwd_<version>_sbom.spdx.json` or `pgwd_<version>_sbom.cyclonedx.json` from the release page, or scan with Grype: `grype sbom:pgwd_v1.2.4_sbom.spdx.json`.
+**Inspect SBOMs:** download `pgwd_<version>_sbom.spdx.json` or `pgwd_<version>_sbom.cyclonedx.json` from the release page, or scan with Grype: `grype sbom:pgwd_v1.3.0_sbom.spdx.json`.
 
 Local `make release` does not sign artifacts — use the tag-push CI workflow for signed releases.
 
@@ -886,9 +888,9 @@ Using **127.0.0.1** and host port **5433** avoids hitting a local Postgres on 54
 |------|---------|
 | **0** | Success |
 | **1** | Config validation error |
-| **2** | Postgres connection failure (single-target; multi-DB logs and skips the target) |
+| **2** | Postgres connection failure (one-shot single-target, or one-shot when **every** multi-DB target fails; daemon continues) |
 | **3** | Stats/query error — one-shot single-target only |
-| **4** | Notifier delivery failure when **`-strict`** is set |
+| **4** | Notifier delivery failure when **`-strict`** is set (one-shot; daemon continues) |
 
 Full contract: [SPECIFICATIONS.md — Exit codes](SPECIFICATIONS.md#exit-codes).
 
@@ -1052,17 +1054,17 @@ When you use `-db-threshold-levels 75,85,95` (default), pgwd fires one alert per
 **Published image (each release):** Multi-arch images (linux/amd64, linux/arm64) are published to [GitHub Container Registry](https://github.com/hrodrig/pgwd/pkgs/container/pgwd) as `ghcr.io/hrodrig/pgwd`. Use a version tag or `latest`:
 
 ```bash
-docker pull ghcr.io/hrodrig/pgwd:v1.2.4
+docker pull ghcr.io/hrodrig/pgwd:v1.3.0
 # or
 docker pull ghcr.io/hrodrig/pgwd:latest
 ```
 
-**Build from source:** Multi-stage **Dockerfile** (Go 1.27.4 build; **distroless/static-debian13:nonroot** runtime): static binary, non-root, no Alpine OS packages. Use `make docker-build` locally; release images via GoReleaser + **`Dockerfile.release`** (same distroless base).
+**Build from source:** Multi-stage **Dockerfile** (Go 1.27.5 build; **distroless/static-debian13:nonroot** runtime): static binary, non-root, no Alpine OS packages. Use `make docker-build` locally; release images via GoReleaser + **`Dockerfile.release`** (same distroless base).
 
 **Image details**
 
-- **Runtime base:** Alpine **3.24.1** (OpenSSL security fixes, incl. CVE-2026-2673). Only `ca-certificates` for HTTPS (Slack/Loki). No `wget`, `nc`, or `curl` (base image’s `wget`/`nc` are BusyBox applets and are removed; they are not separate packages, so we remove the symlinks).
-- **User:** Runs as non-root user `pgwd` (binary in `/home/pgwd/pgwd`).
+- **Runtime base:** **distroless/static-debian13:nonroot** (CA certs for HTTPS notifiers; no shell, no package manager). Build stage uses Alpine only as the Go builder.
+- **User:** Runs as non-root `nonroot` (UID 65532).
 - **Labels:** OCI image labels (title, description, source, authors).
 - **Build context:** `.dockerignore` uses a whitelist: only `go.mod`, `go.sum`, `cmd/`, and `internal/` are sent; `docs/`, `contrib/`, README, etc. are excluded.
 
@@ -1078,13 +1080,13 @@ This runs `docker build` with `--build-arg VERSION=...`, `--build-arg COMMIT=...
 
 **Validate the image**
 
-Use the published image `ghcr.io/hrodrig/pgwd:latest` (or `:v1.2.4`), or `pgwd` if you built locally with `make docker-build`:
+Use the published image `ghcr.io/hrodrig/pgwd:latest` (or `:v1.3.0`), or `pgwd` if you built locally with `make docker-build`:
 
 ```bash
 # Help (no DB needed)
 docker run --rm ghcr.io/hrodrig/pgwd:latest -h
 
-# Version (should show e.g. pgwd v1.2.4 (branch develop, commit ..., built ...))
+# Version (should show e.g. pgwd v1.3.0 (branch develop, commit ..., built ...))
 docker run --rm ghcr.io/hrodrig/pgwd:latest --version
 
 # Expect "missing database URL" (validates startup path)
@@ -1190,14 +1192,14 @@ Debian and Ubuntu use **systemd** and **`.deb`** packages. The same `.deb` works
 **Install from GitHub** (replace version / arch):
 
 ```bash
-wget -q -O /tmp/pgwd.deb https://github.com/hrodrig/pgwd/releases/download/v1.2.4/pgwd_v1.2.4_linux_amd64.deb
+wget -q -O /tmp/pgwd.deb https://github.com/hrodrig/pgwd/releases/download/v1.3.0/pgwd_v1.3.0_linux_amd64.deb
 sudo dpkg -i /tmp/pgwd.deb
 ```
 
 **Local `.deb`** (e.g. from `make snapshot` → `dist/`):
 
 ```bash
-sudo dpkg -i ./pgwd_v1.2.4_linux_amd64.deb
+sudo dpkg -i ./pgwd_v1.3.0_linux_amd64.deb
 ```
 
 **Configure and test**
@@ -1224,13 +1226,13 @@ sudo systemctl status pgwd.service
 **Install from GitHub** (replace version / arch):
 
 ```bash
-sudo dnf install -y "https://github.com/hrodrig/pgwd/releases/download/v1.2.4/pgwd_v1.2.4_linux_amd64.rpm"
+sudo dnf install -y "https://github.com/hrodrig/pgwd/releases/download/v1.3.0/pgwd_v1.3.0_linux_amd64.rpm"
 ```
 
 **Local `.rpm`** (e.g. from `make snapshot` → `dist/`, when a release is not on GitHub yet):
 
 ```bash
-sudo dnf install -y ./pgwd_v1.2.4_linux_amd64.rpm
+sudo dnf install -y ./pgwd_v1.3.0_linux_amd64.rpm
 ```
 
 **Configure and test**
@@ -1256,13 +1258,13 @@ sudo systemctl status pgwd.service
 
 ```bash
 sudo zypper --non-interactive install --allow-unsigned-rpm \
-  "https://github.com/hrodrig/pgwd/releases/download/v1.2.4/pgwd_v1.2.4_linux_amd64.rpm"
+  "https://github.com/hrodrig/pgwd/releases/download/v1.3.0/pgwd_v1.3.0_linux_amd64.rpm"
 ```
 
 **Local `.rpm`** (e.g. from `make snapshot` → `dist/`):
 
 ```bash
-sudo zypper --non-interactive install --allow-unsigned-rpm ./pgwd_v1.2.4_linux_amd64.rpm
+sudo zypper --non-interactive install --allow-unsigned-rpm ./pgwd_v1.3.0_linux_amd64.rpm
 ```
 
 **Configure and test**
@@ -1286,10 +1288,10 @@ sudo systemctl status pgwd.service
 
 Arch Linux uses **systemd**. There is no official **`pacman`** package in the Arch repos yet; install the **Linux release tarball** from [Releases](https://github.com/hrodrig/pgwd/releases) or a community **[AUR](https://aur.archlinux.org/)** package (e.g. `pgwd-bin`) when one exists — verify the PKGBUILD and checksums.
 
-**Tarball install** — extract the archive, then install the binary and config layout (replace `v1.2.4` / `amd64` as needed):
+**Tarball install** — extract the archive, then install the binary and config layout (replace `v1.3.0` / `amd64` as needed):
 
 ```bash
-wget -qO- https://github.com/hrodrig/pgwd/releases/download/v1.2.4/pgwd_v1.2.4_linux_amd64.tar.gz | tar -xzf -
+wget -qO- https://github.com/hrodrig/pgwd/releases/download/v1.3.0/pgwd_v1.3.0_linux_amd64.tar.gz | tar -xzf -
 sudo install -Dm755 pgwd /usr/local/bin/pgwd
 sudo ln -sf /usr/local/bin/pgwd /usr/bin/pgwd
 sudo install -Dm644 share/man/man1/pgwd.1 /usr/local/share/man/man1/pgwd.1
@@ -1323,7 +1325,7 @@ Alpine uses **OpenRC** (rc.d), not systemd. Config: `/etc/pgwd/pgwd.conf`.
 **Install** — tar.gz (binario estático, musl-compatible):
 
 ```bash
-wget -qO- https://github.com/hrodrig/pgwd/releases/download/v1.2.4/pgwd_v1.2.4_linux_amd64.tar.gz | tar -xzf - -C /usr/local/bin
+wget -qO- https://github.com/hrodrig/pgwd/releases/download/v1.3.0/pgwd_v1.3.0_linux_amd64.tar.gz | tar -xzf - -C /usr/local/bin
 # arm64: replace amd64 with arm64
 ```
 
@@ -1359,7 +1361,7 @@ OpenBSD uses **rc.d**, not systemd. Config: `/etc/pgwd/pgwd.conf`. Supports `-ku
 **Install** — tarball includes binary, rc.d script, and config example:
 
 ```bash
-tar xzf pgwd_v1.2.4_openbsd_amd64.tar.gz
+tar xzf pgwd_v1.3.0_openbsd_amd64.tar.gz
 doas install -m755 pgwd /usr/local/bin/
 doas install -m555 share/openbsd/rc.d/pgwd /etc/rc.d/pgwd
 doas mkdir -p /etc/pgwd
@@ -1397,7 +1399,7 @@ make install
 **Install from tarball** (or use the [one-liner](#install) which works on FreeBSD and installs only the binary):
 
 ```bash
-fetch -o /tmp/pgwd.tgz https://github.com/hrodrig/pgwd/releases/download/v1.2.4/pgwd_v1.2.4_freebsd_amd64.tar.gz
+fetch -o /tmp/pgwd.tgz https://github.com/hrodrig/pgwd/releases/download/v1.3.0/pgwd_v1.3.0_freebsd_amd64.tar.gz
 tar -xzf /tmp/pgwd.tgz -C /tmp
 sudo install -m755 /tmp/pgwd /usr/local/bin/
 sudo mkdir -p /usr/local/etc/pgwd
@@ -1426,7 +1428,7 @@ NetBSD uses **rc.d**, not systemd. Config: `/etc/pgwd/pgwd.conf`. Supports `-kub
 **Install** — tarball includes binary, rc.d script, and config example:
 
 ```bash
-tar xzf pgwd_v1.2.4_netbsd_amd64.tar.gz
+tar xzf pgwd_v1.3.0_netbsd_amd64.tar.gz
 install -m755 pgwd /usr/local/bin/
 install -m555 share/netbsd/rc.d/pgwd /etc/rc.d/pgwd
 mkdir -p /etc/pgwd
@@ -1449,7 +1451,7 @@ See [contrib/netbsd/README.md](contrib/netbsd/README.md) for details.
 **Install** — tarball includes binary, rc.d script, and config example:
 
 ```bash
-tar xzf pgwd_v1.2.4_dragonfly_amd64.tar.gz
+tar xzf pgwd_v1.3.0_dragonfly_amd64.tar.gz
 install -m755 pgwd /usr/local/bin/
 install -m555 share/dragonfly/rc.d/pgwd /etc/rc.d/pgwd
 mkdir -p /etc/pgwd
@@ -1474,7 +1476,7 @@ See [contrib/dragonflybsd/README.md](contrib/dragonflybsd/README.md) for details
 **Install** — tarball includes binary, SMF manifest, method script, and config example:
 
 ```bash
-curl -L -o /tmp/pgwd.tar.gz "https://github.com/hrodrig/pgwd/releases/download/v1.2.4/pgwd_v1.2.4_solaris_amd64.tar.gz"
+curl -L -o /tmp/pgwd.tar.gz "https://github.com/hrodrig/pgwd/releases/download/v1.3.0/pgwd_v1.3.0_solaris_amd64.tar.gz"
 cd /tmp && tar xzf pgwd.tar.gz
 
 pfexec mkdir -p /usr/local/bin /lib/svc/manifest/site /etc/pgwd
@@ -1499,7 +1501,7 @@ See [contrib/solaris/README.md](contrib/solaris/README.md) for details.
 
 **Canonical roadmap:** **[ROADMAP.md](ROADMAP.md)** — current release, release bands (0.8 → 1.0), calendar, key decisions, document map.
 
-Summary: **v1.2.4** (audit patch: hysteresis, secret-safe `-h`, kube.loki with YAML `databases:`, KnownFields). Stable API: **v1.0.0**. Behavior contract: [SPECIFICATIONS.md](SPECIFICATIONS.md). Shipped releases: [CHANGELOG.md](CHANGELOG.md).
+Summary: **v1.3.0** (honest minimum: env parse, `/metrics` bind, OpenBSD pledge, SQLite WAL, upgrade docs). Stable API: **v1.0.0**. Behavior contract: [SPECIFICATIONS.md](SPECIFICATIONS.md). Shipped releases: [CHANGELOG.md](CHANGELOG.md).
 
 | Band | Status | Plan |
 |------|--------|------|
@@ -1509,11 +1511,14 @@ Summary: **v1.2.4** (audit patch: hysteresis, secret-safe `-h`, kube.loki with Y
 | **1.1.0** | ✅ Ready Aug 2026 | [plan-1.1.x.md](docs/plan-1.1.x.md) · [CHANGELOG](CHANGELOG.md#110---2026-08-10) |
 | **1.1.1** | ✅ Ready Aug 2026 | [CHANGELOG](CHANGELOG.md#111---2026-08-31) |
 | **1.2.0** | ✅ Ready Sep 2026 | [CHANGELOG](CHANGELOG.md#120---2026-09-05) |
-| **1.2.4** | ✅ Ready Dec 2026 | [CHANGELOG](CHANGELOG.md#123---2026-12-07) |
-| **1.2.2** | ✅ Ready Nov 2026 | [CHANGELOG](CHANGELOG.md#121---2026-11-24) |
+| **1.2.1** | ✅ Ready Nov 2026 | [CHANGELOG](CHANGELOG.md#121---2026-11-24) |
+| **1.2.2** | ✅ Ready Nov 2026 | [CHANGELOG](CHANGELOG.md#122---2026-11-25) |
+| **1.2.3** | ✅ Ready Dec 2026 | [CHANGELOG](CHANGELOG.md#123---2026-12-07) |
+| **1.2.4** | ✅ Ready Dec 2026 | [CHANGELOG](CHANGELOG.md#124---2026-12-07) |
+| **1.3.0** | ✅ Ready Dec 2026 | [CHANGELOG](CHANGELOG.md#130---2026-12-20) |
 
 <details>
-<summary>Shipped history (0.4 – 1.2.4)</summary>
+<summary>Shipped history (0.4 – 1.3.0)</summary>
 
 | Version | Target | Scope |
 |---------|--------|-------|
@@ -1531,8 +1536,11 @@ Summary: **v1.2.4** (audit patch: hysteresis, secret-safe `-h`, kube.loki with Y
 | **1.1.0** | Aug 2026 ✅ | PagerDuty dedup/resolve; threshold alert latch (`repeat_while_firing`) |
 | **1.1.1** | Aug 2026 ✅ | Go 1.26.6; `golang.org/x/net` v0.56.0 (GO-2026-5942) |
 | **1.2.0** | Sep 2026 ✅ | SQLite driver bump `go-sqlite3` v0.35.4 (Debian packaging) |
-| **1.2.4** | Dec 2026 ✅ | Audit patch: hysteresis, secret-safe `-h`, kube.loki with YAML databases, KnownFields |
-| **1.2.2** | Nov 2026 ✅ | Security/reliability: Go 1.27.4, x/net v0.62.0, daemon connect survival, /metrics+notify hardening |
+| **1.2.1** | Nov 2026 ✅ | Security/reliability: Go 1.27.4, x/net v0.62.0, daemon connect survival, /metrics+notify hardening |
+| **1.2.2** | Nov 2026 ✅ | Dependency refresh (pgx, mysql, go-sqlite3, k8s client; Actions bumps) |
+| **1.2.3** | Dec 2026 ✅ | Audit patch: hysteresis, secret-safe `-h`, kube.loki with YAML databases, KnownFields |
+| **1.2.4** | Dec 2026 ✅ | Supply-chain: install.sh checksums+Cosign, Actions SHA pins, kind/kubectl checksums |
+| **1.3.0** | Dec 2026 ✅ | Honest minimum: env parse, `/metrics` bind, OpenBSD pledge, SQLite WAL, upgrade docs |
 
 </details>
 

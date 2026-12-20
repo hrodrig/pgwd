@@ -6,6 +6,47 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Releas
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-20
+
+Honest minimum after v1.2.4: operator contract already on `develop` (#78–#91), toolchain and supply-chain bumps, and the 1.2 → 1.3 upgrade guide. Anti-yank gates stay on the 1.3.1 plan.
+
+### Security
+
+- **Go toolchain:** bump to **1.27.5** (`go.mod`, Dockerfile `golang:1.27.5-alpine3.24`). Clears CI Grype/govulncheck High on 1.27.4 ([GO-2026-7051](https://pkg.go.dev/vuln/GO-2026-7051), [GO-2026-7052](https://pkg.go.dev/vuln/GO-2026-7052), GO-2026-7037, GO-2026-7038).
+- **`golang.org/x/net` floor:** `replace` pin **v0.65.0** + **`make check-x-net-pin`**. Clears [GO-2026-7051](https://pkg.go.dev/vuln/GO-2026-7051) / [GO-2026-7052](https://pkg.go.dev/vuln/GO-2026-7052) on **v0.62.0**. `go mod tidy` also raised `golang.org/x/sys` **v0.51.0**, `x/term` **v0.49.0**, and `x/text` **v0.45.0**.
+- **Supply chain:** pin Grype **`anchore/grype:v0.124.0`** and **govulncheck@v1.11.0** (CI Security + `make tools` / `docker-scan` fallback).
+- **CodeQL:** bump `github/codeql-action` **init** and **analyze** together to **v4.39.7**; Dependabot groups `github/codeql-action*` so the two steps cannot drift.
+- **install.sh:** checksum verification no longer uses `sha256sum --ignore-missing` (Linux could exit 0 when the artifact was missing from `checksums.txt`). Require an exact line for the downloaded archive. Published arches only (`amd64`/`arm64`, `riscv64` where GoReleaser builds it).
+
+### Fixed
+
+- **Threshold CLI flags:** `-db-threshold-levels` / idle / stale / `-db-stale-age` / `-db-default-threshold-percent` override per-database YAML when set on the command line (#87).
+- **Env parse:** set but unparseable `PGWD_*` ints/bools/durations/JSON maps fail startup instead of silently becoming zero/false (e.g. `PGWD_INTERVAL=abc` no longer becomes one-shot). Booleans accept `on`/`off` (#78).
+- **threshold.levels:** non-empty malformed lists (root or `databases[]`) are rejected at validation before the first check (#88).
+- **Multi-DB one-shot:** exit **2** when every `databases:` target fails to connect (cron no longer reports success on total outage) (#86).
+- **`-strict`:** daemon mode logs notifier delivery failures and continues; exit **4** remains one-shot only (#85).
+- **kube port-forward:** synchronize `errOut` and wait for `ForwardPorts` after ready-timeout/stop so diagnostics are race-free (#81).
+- **Notifier HTTP:** redact URL parse/create-request errors; disable redirects so Authorization/HMAC are not replayed to another host (#79).
+- **Notifier HTTP:** retry **429**; cap response body drain; Slack/Loki payloads with `"`/`\` stay valid JSON (#90).
+- **SQLite store:** open with **WAL** + **busy_timeout**; `LastStates` uses `COALESCE` for empty cluster/database and `ORDER BY ts DESC, id DESC` (#84).
+- **OpenBSD pledge:** applied **after** metrics store + HTTP setup; promises include `wpath cpath flock` (SQLite WAL); drop `proc exec` (#80).
+- **collector:** convert `ConfigFeatures` to `features` directly (staticcheck S1016).
+- **notify:** remove unused `queryLoki` helper in Loki integration test (staticcheck U1000).
+
+### Changed
+
+- **HTTP `/metrics`:** anonymous scrape on a **non-loopback** `http.listen` (e.g. `:8080`) is a **startup error**; set `http.metrics_token` / basic auth or bind `127.0.0.1` (#89). See [docs/UPGRADE-1.2-to-1.3.md](docs/UPGRADE-1.2-to-1.3.md).
+- **CI:** **Patch coverage gate (≥80%)** fails the workflow when changed coverable Go lines are below 80% (`tools/coverpatch`; required in branch rulesets). Counts changed lines that appear in the coverprofile (not whole-function `NumStmt`). Project total stays gated by `make cover-check`. Codecov upload + `codecov.yml` remain for PR comments/UI.
+- **README / man pages / BSD ports:** version badge and packaging pins synced to **1.3.0**.
+- **VHS demo** (`docs/demo.gif`): regenerated so `pgwd -version` shows **1.3.0**.
+
+### Docs
+
+- **Upgrade 1.2 → 1.3:** [docs/UPGRADE-1.2-to-1.3.md](docs/UPGRADE-1.2-to-1.3.md) covers breaking `/metrics` bind, stricter env/levels parse, and behavior notes (`-strict`, multi-DB exit, CLI thresholds, notify, SQLite WAL) plus a verify checklist.
+- **README / SPEC:** Docker runtime described as distroless (not Alpine); README release history adds **1.2.1** and corrects **1.2.2**/**1.2.3**/**1.2.4** changelog anchors; kube tree notes `pods/exec` discovery as removed (#91). README scenario table matches the single-entry `databases:` + kube contract.
+- **SECURITY.md:** supported version is the latest published release (removed the stale `0.2.x` example).
+- **install.sh:** map published GoReleaser arches only (`amd64`/`arm64`, plus `riscv64` where built); reject unpublished `arm`.
+
 ## [1.2.4] - 2026-12-07
 
 ### Security
@@ -636,7 +677,8 @@ Pre-1.0 security and operator polish: removes insecure Kubernetes password disco
 
 ---
 
-[Unreleased]: https://github.com/hrodrig/pgwd/compare/v1.2.4...HEAD
+[Unreleased]: https://github.com/hrodrig/pgwd/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/hrodrig/pgwd/compare/v1.2.4...v1.3.0
 [1.2.4]: https://github.com/hrodrig/pgwd/compare/v1.2.3...v1.2.4
 [1.2.3]: https://github.com/hrodrig/pgwd/compare/v1.2.2...v1.2.3
 [1.2.2]: https://github.com/hrodrig/pgwd/compare/v1.2.1...v1.2.2
