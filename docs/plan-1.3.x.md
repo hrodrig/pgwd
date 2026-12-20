@@ -16,7 +16,7 @@ This band has two tracks. Track A is unfinished proof of 1.2.3. Track B is the r
 
 1. After 1.2.3 is tagged, leave Track A issues open until each oracle below passes on `develop`.
 2. Implement Track B issues as topic PRs into `develop`, one concern per PR when the change is operator-visible.
-3. Expand `make release-check` (race, secret oracles, kube YAML e2e, install verify) before tagging `v1.3.0`.
+3. Expand `make release-check` (race, secret oracles, kube YAML e2e, install verify) before tagging `v1.3.1`.
 4. Update SPEC / CHANGELOG / SECURITY.md when a contract changes. Tag only from `main`.
 
 ---
@@ -82,7 +82,7 @@ Platform full-cycle (install snapshot, dry-run, Loki/Slack mock, timer, uninstal
 
 ---
 
-## Anti-yank gates (must be true before `v1.3.0`)
+## Anti-yank gates (must be true before `v1.3.1`)
 
 Green CI is not a ship gate. These gates close the class of failure that yanked another project’s tag while scanners stayed green: silent alerts, secret leaks, fail-open auth, unverified install, and release checks that run after the tag exists.
 
@@ -222,18 +222,18 @@ Checkboxes are the 1.3 implementation list. Track A oracles may land before `v1.
 
 ### Task 12: Release 1.3.0
 
-- [ ] Dedicated `chore/release-1.3.0` PR: `VERSION`, CHANGELOG, badge, VHS, man `.TH`, BSD port sync
-- [ ] Current `make release-check` and `make test-platforms` (expanded anti-yank gates stay **1.3.1**)
-- [ ] PR `develop` → `main`; annotated tag `v1.3.0` on `main`
+- [x] Dedicated `chore/release-1.3.0` PR: `VERSION`, CHANGELOG, badge, VHS, man `.TH`, BSD port sync
+- [x] Current `make release-check` and `make test-platforms` (expanded anti-yank gates stay **1.3.1**)
+- [x] PR `develop` → `main`; annotated tag `v1.3.0` on `main`
 
 ---
 
 ## Success criteria (1.3.0 honest minimum)
 
-- [ ] Operator upgrade note covers #78 / #88 / #89 and the 1.3 behavior changes
-- [ ] README / SPEC / `docs/README.md` match the shipped contract
-- [ ] Current `make release-check` green; platform cycle green on affected OS
-- [ ] Tag `v1.3.0` from `main`
+- [x] Operator upgrade note covers #78 / #88 / #89 and the 1.3 behavior changes
+- [x] README / SPEC / `docs/README.md` match the shipped contract
+- [x] Current `make release-check` green; platform cycle green on affected OS
+- [x] Tag `v1.3.0` from `main`
 
 ## Success criteria (1.3.1)
 
@@ -245,4 +245,4 @@ Checkboxes are the 1.3 implementation list. Track A oracles may land before `v1.
 
 ## Next step
 
-Land the 1.3.0 honesty docs, run current release-check and platform tests, then the dedicated `chore/release-1.3.0` PR. Keep leftover oracles and anti-yank gates on this plan for **1.3.1**.
+**v1.3.0** is tagged. Keep leftover oracles and anti-yank gates on this plan for **1.3.1**.

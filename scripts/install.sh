@@ -21,6 +21,8 @@ detect_platform() {
     FreeBSD) _os="freebsd" ;;
     OpenBSD) _os="openbsd" ;;
     NetBSD)  _os="netbsd" ;;
+    DragonFly) _os="dragonfly" ;;
+    SunOS)   _os="solaris" ;;
     MINGW*|MSYS*|CYGWIN*) _os="windows" ;;
     *)
       echo "Unsupported OS: $(uname -s)" >&2
@@ -29,11 +31,11 @@ detect_platform() {
   esac
 
   case "$(uname -m)" in
-    x86_64|amd64) _arch="amd64" ;;
+    x86_64|amd64|i86pc) _arch="amd64" ;;
     aarch64|arm64) _arch="arm64" ;;
     riscv64) _arch="riscv64" ;;
     *)
-      echo "Unsupported arch: $(uname -m) (published archives: amd64, arm64; riscv64 on Linux/FreeBSD/OpenBSD/NetBSD)" >&2
+      echo "Unsupported arch: $(uname -m) (published archives: amd64, arm64; riscv64 on Linux/OpenBSD)" >&2
       exit 1
       ;;
   esac
@@ -42,13 +44,16 @@ detect_platform() {
     _ext="zip"
   fi
 
-  # Match GoReleaser goos/goarch (and ignore rules) in .goreleaser.yaml.
+  # Published archives: GoReleaser goos/goarch ∩ platforms Go actually builds.
+  # freebsd/riscv64 and netbsd/riscv64 are not Go ports and are not released.
   case "${_os}/${_arch}" in
     linux/amd64|linux/arm64|linux/riscv64|\
     darwin/amd64|darwin/arm64|\
-    freebsd/amd64|freebsd/arm64|freebsd/riscv64|\
+    freebsd/amd64|freebsd/arm64|\
     openbsd/amd64|openbsd/arm64|openbsd/riscv64|\
-    netbsd/amd64|netbsd/arm64|netbsd/riscv64|\
+    netbsd/amd64|netbsd/arm64|\
+    dragonfly/amd64|\
+    solaris/amd64|\
     windows/amd64|windows/arm64)
       ;;
     *)
