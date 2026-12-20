@@ -11,7 +11,7 @@ GRYPE_FAIL_ON ?= high
 # Minimum golang.org/x/net for the whole module graph. Enforced with a replace
 # directive in go.mod: `go mod tidy` can drop a plain require for a module whose
 # packages are not imported, so a require line alone is not a durable floor.
-X_NET_MIN_VERSION ?= v0.62.0
+X_NET_MIN_VERSION ?= v0.65.0
 # Minimum total statement coverage for `make cover-check` (library packages; see COVER_TEST_PKGS).
 COVERAGE_MIN ?= 80
 # Packages measured by cover-check (excludes internal/cli — exercised via cmd/pgwd black-box tests).
@@ -245,7 +245,7 @@ test-platforms-ping:
 # Install optional dev tools (govulncheck, gocyclo)
 .PHONY: tools
 tools:
-	go install golang.org/x/vuln/cmd/govulncheck@v1.10.0
+	go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
 	go install github.com/fzipp/gocyclo/cmd/gocyclo@v0.6.0
 
 # Lint: x/net floor + gofmt + go vet + gocyclo (run during development; CI runs this too)
@@ -330,7 +330,7 @@ docker-scan:
 		grype pgwd:scan --fail-on $(GRYPE_FAIL_ON); \
 	else \
 		echo "grype not on PATH; using anchore/grype container..."; \
-		docker run --rm --pull=always -v /var/run/docker.sock:/var/run/docker.sock anchore/grype:v0.122.1 \
+		docker run --rm --pull=always -v /var/run/docker.sock:/var/run/docker.sock anchore/grype:v0.124.0 \
 			pgwd:scan --fail-on $(GRYPE_FAIL_ON); \
 	fi
 
