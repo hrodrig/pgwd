@@ -6,6 +6,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Releas
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-20
+
+Honest minimum after v1.2.4: operator contract already on `develop` (#78–#91), toolchain and supply-chain bumps, and the 1.2 → 1.3 upgrade guide. Anti-yank gates stay on the 1.3.1 plan.
+
 ### Security
 
 - **Go toolchain:** bump to **1.27.5** (`go.mod`, Dockerfile `golang:1.27.5-alpine3.24`). Clears CI Grype/govulncheck High on 1.27.4 ([GO-2026-7051](https://pkg.go.dev/vuln/GO-2026-7051), [GO-2026-7052](https://pkg.go.dev/vuln/GO-2026-7052), GO-2026-7037, GO-2026-7038).
@@ -33,6 +37,8 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Releas
 
 - **HTTP `/metrics`:** anonymous scrape on a **non-loopback** `http.listen` (e.g. `:8080`) is a **startup error**; set `http.metrics_token` / basic auth or bind `127.0.0.1` (#89). See [docs/UPGRADE-1.2-to-1.3.md](docs/UPGRADE-1.2-to-1.3.md).
 - **CI:** **Patch coverage gate (≥80%)** fails the workflow when changed coverable Go lines are below 80% (`tools/coverpatch`; required in branch rulesets). Counts changed lines that appear in the coverprofile (not whole-function `NumStmt`). Project total stays gated by `make cover-check`. Codecov upload + `codecov.yml` remain for PR comments/UI.
+- **README / man pages / BSD ports:** version badge and packaging pins synced to **1.3.0**.
+- **VHS demo** (`docs/demo.gif`): regenerated so `pgwd -version` shows **1.3.0**.
 
 ### Docs
 
@@ -671,7 +677,8 @@ Pre-1.0 security and operator polish: removes insecure Kubernetes password disco
 
 ---
 
-[Unreleased]: https://github.com/hrodrig/pgwd/compare/v1.2.4...HEAD
+[Unreleased]: https://github.com/hrodrig/pgwd/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/hrodrig/pgwd/compare/v1.2.4...v1.3.0
 [1.2.4]: https://github.com/hrodrig/pgwd/compare/v1.2.3...v1.2.4
 [1.2.3]: https://github.com/hrodrig/pgwd/compare/v1.2.2...v1.2.3
 [1.2.2]: https://github.com/hrodrig/pgwd/compare/v1.2.1...v1.2.2
