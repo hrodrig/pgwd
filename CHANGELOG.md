@@ -12,7 +12,7 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Releas
 - **`golang.org/x/net` floor:** `replace` pin **v0.65.0** + **`make check-x-net-pin`**. Clears [GO-2026-7051](https://pkg.go.dev/vuln/GO-2026-7051) / [GO-2026-7052](https://pkg.go.dev/vuln/GO-2026-7052) on **v0.62.0**. `go mod tidy` also raised `golang.org/x/sys` **v0.51.0**, `x/term` **v0.49.0**, and `x/text` **v0.45.0**.
 - **Supply chain:** pin Grype **`anchore/grype:v0.124.0`** and **govulncheck@v1.11.0** (CI Security + `make tools` / `docker-scan` fallback).
 - **CodeQL:** bump `github/codeql-action` **init** and **analyze** together to **v4.39.7**; Dependabot groups `github/codeql-action*` so the two steps cannot drift.
-- **install.sh:** checksum verification no longer uses `sha256sum --ignore-missing` (Linux could exit 0 when the artifact was missing from `checksums.txt`). Require an exact line for the downloaded archive.
+- **install.sh:** checksum verification no longer uses `sha256sum --ignore-missing` (Linux could exit 0 when the artifact was missing from `checksums.txt`). Require an exact line for the downloaded archive. Published arches only (`amd64`/`arm64`, `riscv64` where GoReleaser builds it).
 
 ### Fixed
 
@@ -36,7 +36,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Releas
 
 ### Docs
 
-- **README / SPEC:** Docker runtime described as distroless (not Alpine); README release history adds **1.2.1** and corrects **1.2.2**/**1.2.3**/**1.2.4** changelog anchors; kube tree notes `pods/exec` discovery as removed (#91).
+- **Upgrade 1.2 → 1.3:** [docs/UPGRADE-1.2-to-1.3.md](docs/UPGRADE-1.2-to-1.3.md) covers breaking `/metrics` bind, stricter env/levels parse, and behavior notes (`-strict`, multi-DB exit, CLI thresholds, notify, SQLite WAL) plus a verify checklist.
+- **README / SPEC:** Docker runtime described as distroless (not Alpine); README release history adds **1.2.1** and corrects **1.2.2**/**1.2.3**/**1.2.4** changelog anchors; kube tree notes `pods/exec` discovery as removed (#91). README scenario table matches the single-entry `databases:` + kube contract.
+- **SECURITY.md:** supported version is the latest published release (removed the stale `0.2.x` example).
+- **install.sh:** map published GoReleaser arches only (`amd64`/`arm64`, plus `riscv64` where built); reject unpublished `arm`.
 
 ## [1.2.4] - 2026-12-07
 

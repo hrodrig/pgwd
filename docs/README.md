@@ -17,11 +17,13 @@ Release bands from **v0.7.0** onward. Behavior contract: [SPECIFICATIONS.md](../
 | **1.1.x** | [plan-1.1.x.md](./plan-1.1.x.md) | ✅ v1.1.0 — PagerDuty dedup/resolve, threshold latch |
 | **1.1.1** | [plan-1.1.1.md](./plan-1.1.1.md) | ✅ v1.1.1 — contract repair leftover after the Go/`x/net` patch |
 | **1.2.x** | [plan-1.2.x.md](./plan-1.2.x.md) | ✅ v1.2.3 — KnownFields, hysteresis, secret-safe `-h`, kube.loki YAML |
-| **1.3.x** | [plan-1.3.x.md](./plan-1.3.x.md) | 📋 leftover 1.2.3 oracles, issues #78–#91, anti-yank release gates |
+| **1.3.x** | [plan-1.3.x.md](./plan-1.3.x.md) | 📋 **1.3.0** honest minimum (audit fixes + docs); anti-yank gates deferred to **1.3.1** |
 
 ## Upgrading
 
 **[Upgrading from 0.9.x to 1.0.0](./UPGRADE-0.9-to-1.0.md)** — Breaking removals (`db:`, total/active thresholds, `notify-on-connect-failure`), migration examples, verify steps.
+
+**[Upgrading from 1.2.x to 1.3.0](./UPGRADE-1.2-to-1.3.md)** — Fail-closed `/metrics` bind, strict `PGWD_*` parse, and 1.3 behavior notes (`-strict`, multi-DB exit, CLI thresholds, notifiers, SQLite WAL).
 
 **[Upgrading from 0.5.x to 0.6.x](./UPGRADE-0.5-to-0.6.md)** — Checklist and links for moving from **0.5.10** (or earlier **0.5.x**) to **0.6.x**: config/CLI/env breaks introduced in **0.5.10**, optional **0.6.x** features (metrics store, HTTP, CSV export), and **Helm** moving to [pgwd-selfhosted](https://github.com/hrodrig/pgwd-selfhosted). For the raw rename table, see the [README breaking-changes section](../README.md#breaking-changes-upgrade-from-05x).
 

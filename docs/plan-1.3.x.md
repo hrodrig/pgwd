@@ -4,9 +4,11 @@
 
 **Goal:** Keep every leftover from the Dec 2026 audit and the anti-yank review on the public plan so a 1.2.3 version bump cannot drop them. Land the work that needs a behavior contract, platform change, supply-chain pin, or a cycle oracle that 1.2.3 did not prove.
 
-**Baseline:** `develop` after the 1.2.3 reliability patch (`confirm_alert` persist, secret-safe `-h`, `kube.loki` with `databases:`, KnownFields). `VERSION` stays on the last shipped tag until a dedicated `chore/release-*` PR. **Target:** `v1.3.0` after `make release-check` (and the expanded gates below) on `main`.
+**Baseline:** `develop` after the 1.2.3 reliability patch (`confirm_alert` persist, secret-safe `-h`, `kube.loki` with `databases:`, KnownFields). `VERSION` stays on the last shipped tag until a dedicated `chore/release-*` PR.
 
-This band has two tracks. Track A is unfinished proof of 1.2.3. Track B is the remaining issues and release gates. Do not mix either track into the 1.2.3 version-cut PR.
+**1.3.0 honest minimum (this cut):** ship the operator contract already on `develop` (#78–#91), toolchain/security bumps, [UPGRADE-1.2-to-1.3.md](./UPGRADE-1.2-to-1.3.md), and the current `make release-check`. **1.3.1:** leftover Track A oracles and the anti-yank gates below.
+
+This band has two tracks. Track A is unfinished proof of 1.2.3. Track B is the remaining issues and release gates. Do not mix either track into a version-cut PR.
 
 ---
 
@@ -200,43 +202,47 @@ Checkboxes are the 1.3 implementation list. Track A oracles may land before `v1.
 
 ### Task 9: Supply chain (#82, #83, G7–G9)
 
-- [ ] `install.sh`: `curl -f`, checksums, Cosign when present, published arches only
-- [ ] Pin Actions (SHA) and GoReleaser version; checksum kind/kubectl
-- [ ] Tag == `VERSION` check; release-check on develop → `main`
+- [x] `install.sh`: `curl -f`, checksums, Cosign when present, published arches only
+- [x] Pin Actions (SHA) and GoReleaser version; checksum kind/kubectl (1.2.4)
+- [ ] Tag == `VERSION` check; release-check on develop → `main` (**1.3.1**)
 
-### Task 10: Anti-yank makefile and SECURITY.md (G1–G4, G10–G11)
+### Task 10: Anti-yank makefile and SECURITY.md (G1–G4, G10–G11) — **1.3.1**
 
 - [ ] `make test` / `release-check` with `-race`
 - [ ] Secret oracle suite in CI
 - [ ] Fuzz seed corpus
-- [ ] Rewrite `SECURITY.md`
+- [x] `SECURITY.md` supported-version table uses the latest published release (yank procedure stays **1.3.1**)
 - [ ] Post-tag smoke documented in the release steps
 
 ### Task 11: Remaining docs (#91)
 
-- [ ] README kube+`databases:` sentence, history row 1.2.1, 1.2.2 changelog anchor
-- [ ] SPEC distroless image and current kube password path (no live `pods/exec`)
-- [ ] `docs/README.md` band table already points here after this plan lands
+- [x] README kube+`databases:` sentence, history row 1.2.1, 1.2.2 changelog anchor
+- [x] SPEC distroless image and current kube password path (no live `pods/exec`)
+- [x] `docs/README.md` band table already points here after this plan lands
 
 ### Task 12: Release 1.3.0
 
 - [ ] Dedicated `chore/release-1.3.0` PR: `VERSION`, CHANGELOG, badge, VHS, man `.TH`, BSD port sync
-- [ ] `make release-check` (expanded gates) and `make test-platforms`
+- [ ] Current `make release-check` and `make test-platforms` (expanded anti-yank gates stay **1.3.1**)
 - [ ] PR `develop` → `main`; annotated tag `v1.3.0` on `main`
 
 ---
 
-## Success criteria
+## Success criteria (1.3.0 honest minimum)
+
+- [ ] Operator upgrade note covers #78 / #88 / #89 and the 1.3 behavior changes
+- [ ] README / SPEC / `docs/README.md` match the shipped contract
+- [ ] Current `make release-check` green; platform cycle green on affected OS
+- [ ] Tag `v1.3.0` from `main`
+
+## Success criteria (1.3.1)
 
 - [ ] Every Track A oracle in the carry-forward table passes on `develop`
-- [ ] Issues #78–#90 closed with tests that fail on the previous tag when the bug existed
-- [ ] #91 docs grep matches the shipped contract
 - [ ] Anti-yank gates G1–G12 are true
-- [ ] `make release-check` green; platform cycle green
-- [ ] Tag `v1.3.0` from `main`
+- [ ] Tag `v1.3.1` from `main`
 
 ---
 
 ## Next step
 
-Keep this file as the 1.3 inventory when cutting 1.2.3. A1 sqlite and K3 YAML `kube.loki` are the leftover oracles scheduled before the 1.2.3 tag. Remaining Track A oracles and Track B topic PRs start on `develop` after that tag.
+Land the 1.3.0 honesty docs, run current release-check and platform tests, then the dedicated `chore/release-1.3.0` PR. Keep leftover oracles and anti-yank gates on this plan for **1.3.1**.

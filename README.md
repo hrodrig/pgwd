@@ -118,6 +118,8 @@ pgwd -db-url "postgres://..." -notifications-slack-webhook "https://..." -db-thr
 
 **1.0.0** removes legacy `db:`, total/active thresholds, and `notify-on-connect-failure`. Migration checklist: **[docs/UPGRADE-0.9-to-1.0.md](docs/UPGRADE-0.9-to-1.0.md)**.
 
+**1.3.0** (from **1.2.x**): anonymous `/metrics` off loopback is a startup error; set-but-unparseable `PGWD_*` values fail startup. Operator checklist: **[docs/UPGRADE-1.2-to-1.3.md](docs/UPGRADE-1.2-to-1.3.md)**.
+
 ### Breaking changes (upgrade from 0.5.x)
 
 If you use CLI flags or env vars for notifications or DB thresholds, update your scripts:
@@ -176,7 +178,7 @@ pgwd -config /etc/pgwd/pgwd.conf
 PGWD_CONFIG=/path/to/pgwd.conf pgwd
 ```
 
-**Precedence:** **CLI > config file > defaults** when a config file is loaded (`PGWD_*` env vars are **not** applied in that case). When **no** config file is loaded: **CLI > env > defaults**. Use env for secrets and one-off overrides when running without a file; use a config file for stable base settings.
+**Precedence:** **CLI > config file > defaults** when a config file is loaded (`PGWD_*` env vars are **not** applied in that case). When **no** config file is loaded: **CLI > env > defaults**. Use env for secrets and one-off overrides when running without a file; use a config file for stable base settings. A set but unparseable `PGWD_*` int/bool/duration/JSON map **fails startup** (it does not silently become zero/false). Booleans accept `on`/`off`. See [SPECIFICATIONS.md](SPECIFICATIONS.md) and [docs/UPGRADE-1.2-to-1.3.md](docs/UPGRADE-1.2-to-1.3.md).
 
 **`-db-url` override (one-shot):** When the config file has `databases:` (multi-DB), passing `-db-url` and `-interval 0` runs against that single URL only, ignoring the databases from config for that run. Useful for quick ad-hoc checks without editing the config.
 
@@ -360,7 +362,7 @@ pgwd -db-url "postgres://..." -notifications-loki-url "http://localhost:3100/lok
 
 | Scenario | Suggestion |
 |----------|------------|
-| **Many Postgres instances** | Use `databases:` in one config (daemon mode) for multiple **direct** URLs. You cannot combine `databases:` with `-kube-postgres`. Use a **distinct `client` per entry** when the same DB name appears on different hosts (see [Multi-database limitations](#multi-database-limitations)). For diverse setups (different clusters, kube contexts), one config per instance with cron may be simpler. |
+| **Many Postgres instances** | Use `databases:` in one config (daemon mode) for multiple **direct** URLs. A **single** `databases:` entry with `-kube-postgres` is supported; **multiple** entries plus `kube.postgres` are not. Use a **distinct `client` per entry** when the same DB name appears on different hosts (see [Multi-database limitations](#multi-database-limitations)). For diverse setups (different clusters, kube contexts), one config per instance with cron may be simpler. |
 | **Cron check every 5 min** | One-shot (`interval` 0 or unset), one or more thresholds, Slack or Loki. Run from cron every 5 minutes. No resolution alerts, /metrics, or hysteresis. |
 | **Long-running watcher** | Daemon with `-interval 60` (or 120). Run under systemd/supervisor; stop with SIGTERM. **Recommended** for resolution notifications, Prometheus /metrics, and hysteresis. |
 | **Detect connection leaks** | Use `stale-age` + `threshold-stale` (e.g. 600 and 1). Alert when any connection stays open longer than 10 min. |
