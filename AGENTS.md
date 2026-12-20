@@ -33,7 +33,7 @@ Context and instructions for AI coding agents working on **pgwd** (Postgres Watc
 
 - **Language:** English only. Code, comments, commit messages, docs, and variable/function names must be in English (see `.cursor/rules/language-english.mdc`).
 - **Go:** Standard Go style. Use `gofmt`/`goimports` if available. Module path: `github.com/hrodrig/pgwd`.
-- **`golang.org/x/net` floor:** Keep the **`replace golang.org/x/net => golang.org/x/net v0.62.0`** directive in **`go.mod`** (`X_NET_MIN_VERSION` in **`GNUmakefile`**). A plain **`require`** is not a durable floor when nothing imports an `x/net` package (`go mod tidy` drops it). **`make check-x-net-pin`** only **verifies** (it never edits **`go.mod`**). CI **`make lint`** enforces the floor. After **`go mod tidy`** or a Dependabot dependency PR, run **`make check-x-net-pin`**.
+- **`golang.org/x/net` floor:** Keep the **`replace golang.org/x/net => golang.org/x/net v0.65.0`** directive in **`go.mod`** (`X_NET_MIN_VERSION` in **`GNUmakefile`**). A plain **`require`** is not a durable floor when nothing imports an `x/net` package (`go mod tidy` drops it). **`make check-x-net-pin`** only **verifies** (it never edits **`go.mod`**). CI **`make lint`** enforces the floor. After **`go mod tidy`** or a Dependabot dependency PR, run **`make check-x-net-pin`**.
 - **Version:** Canonical version lives in the `VERSION` file (e.g. `0.2.0`). Makefile and Docker build use it; keep README badges and `go.mod` in sync when versions change (see `.cursor/rules/readme-badges-version.mdc`).
 
 ## Git flow
@@ -47,7 +47,7 @@ Context and instructions for AI coding agents working on **pgwd** (Postgres Watc
 
 - Build image with version info: `make docker-build` (passes VERSION, COMMIT, BUILDDATE; without it the binary reports `dev`/`unknown`). For **linux/amd64** only (e.g. push to a private registry from another arch): `make docker-buildx-amd64` (`pgwd:amd64` locally) or `make docker-buildx-amd64-push DOCKER_IMAGE=registry/repo:tag` after `docker login`.
 - Build context is whitelisted via `.dockerignore`: only `go.mod`, `go.sum`, `cmd/`, and `internal/` are sent.
-- Dockerfile: multi-stage (Go 1.27.4 build; **distroless/static-debian13:nonroot** runtime), non-root user, no shell/OS packages (HTTPS via bundled CA certs in static image).
+- Dockerfile: multi-stage (Go 1.27.5 build; **distroless/static-debian13:nonroot** runtime), non-root user, no shell/OS packages (HTTPS via bundled CA certs in static image).
 
 ## Repository structure
 
