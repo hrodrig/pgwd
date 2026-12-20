@@ -6,6 +6,10 @@ Format based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Releas
 
 ## [Unreleased]
 
+### Fixed
+
+- **install.sh:** detect DragonFly (`DragonFly`) and Solaris/illumos (`SunOS`, including `i86pc`); install published `dragonfly/amd64` and `solaris/amd64` archives. Reject unpublished `freebsd/riscv64` and `netbsd/riscv64` (not Go ports; those tarballs are not on the release).
+
 ## [1.3.0] - 2026-12-20
 
 Honest minimum after v1.2.4: operator contract already on `develop` (#78–#91), toolchain and supply-chain bumps, and the 1.2 → 1.3 upgrade guide. Anti-yank gates stay on the 1.3.1 plan.
